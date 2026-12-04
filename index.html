@@ -399,9 +399,21 @@ function encaixarEventual(e,linha,fx,nome,vez,posIni){
   return encaixar(e,linha,fx,nome,(L,lista)=>{const ini=Math.max(0,lista.indexOf(L.indexOf(posIni)));return lista[(ini+vez)%lista.length]});
 }
 /* avulso: alguém que vem só num dia (ex.: para cobrir uma falta), na posição escolhida; não mexe no rodízio */
+/* qualquer posição pode ser escolhida (inclusive CHD e posições fixas). Cada um mantém a sua posição; abre-se a posição nova do dia,
+   e quem está entre a posição escolhida e a posição nova anda uma casa em direção a ela (os plantonistas fixos não andam, a não ser o da posição escolhida) */
 function encaixarAvulso(e,linha,fx,nome,pos){
-  return encaixar(e,linha,fx,nome,(L,lista)=>{const i=L.indexOf(pos);if(lista.includes(i))return i;
-    let melhor=lista[lista.length-1];if(i>=0)for(const j of lista)if(Math.abs(j-i)<Math.abs(melhor-i))melhor=j;return melhor});
+  const n=linha.length,Ln=rotulos(e,n),L1=rotulos(e,n+1),out=new Array(n+1).fill(null),sobra=[];
+  linha.forEach((nm,i)=>{const j=L1.indexOf(Ln[i]);if(j>=0&&out[j]===null)out[j]=nm;else sobra.push(nm)});
+  let X=L1.indexOf(pos);const vazias=out.map((v,i)=>v===null?i:-1).filter(i=>i>=0);
+  if(X<0)X=vazias.length?vazias[vazias.length-1]:n;
+  if(out[X]!==null&&vazias.length){
+    const V=vazias.reduce((a,b)=>Math.abs(b-X)<Math.abs(a-X)?b:a),fixos=new Set(fx.keys());
+    const caminho=[];if(V>X){for(let j=X;j<=V;j++)if(j===X||j===V||!fixos.has(out[j]))caminho.push(j)}else{for(let j=X;j>=V;j--)if(j===X||j===V||!fixos.has(out[j]))caminho.push(j)}
+    for(let t=caminho.length-1;t>0;t--)out[caminho[t]]=out[caminho[t-1]];
+  }
+  out[X]=nome;
+  for(let i=0;i<=n;i++)if(out[i]===null)out[i]=sobra.length?sobra.shift():'';
+  return out;
 }
 /* Gera todos os plantões do primeiro até "ate". A cada data: gira, depois aplica as mudanças com data ≤ data do plantão. */
 function gerar(e,ate,extra){
@@ -1378,8 +1390,8 @@ function renderMov(){
   let campos='';
   if(m.tipo==='troca')campos=`<div class="row2"><div class="fld"><label for="mv-sai">Quem sai</label>${sel('mv-sai',m.sai,'Escolha')}</div><div class="fld"><label for="mv-entra">Quem entra no lugar</label><input class="inp" id="mv-entra" value="${esc(m.entra)}" list="dl-nomes" placeholder="Nome" autocomplete="off"></div></div><p class="info">Quem entra herda <b>exatamente a posição</b> de quem saiu. O rodízio dos demais não muda.</p>`;
   if(m.tipo==='entrada')campos=`<div class="row2"><div class="fld"><label for="mv-nome">Nome de quem entra</label><input class="inp" id="mv-nome" value="${esc(m.nome)}" list="dl-nomes" placeholder="Nome" autocomplete="off"></div><div class="fld"><label for="mv-pos">Posição no primeiro plantão</label><select class="sel" id="mv-pos">${[['ultima','Última ('+rotNova(e,eq.length)+')'],['primeira','Primeira ('+r1[0]+')'],...r1.slice(1,eq.length).map(x=>[x,x])].map(([v,t])=>`<option value="${esc(v)}" ${v===m.posicao?'selected':''}>${esc(t)}${v===(e.entradaPadrao||'ultima')?' · regra da escala':''}</option>`).join('')}</select></div></div><p class="info">Pela regra desta escala, quem entra vai para <b>${esc((e.entradaPadrao||'ultima')==='ultima'?rotNova(e,eq.length):(e.entradaPadrao==='primeira'?r1[0]:e.entradaPadrao))}</b> no primeiro plantão (dá para escolher outra posição acima). A escala passa a ter <b>${eq.length+1} posições</b>, quem estava daquela posição para baixo desce uma, e depois todos seguem o rodízio normal.</p>`;
-  if(m.tipo==='avulso'){const livres=r1.filter(x=>!fixasDe(e).some(f=>f.rot===x)&&!Object.values((l&&l.fixos)||{}).includes(x));
-    campos=`<div class="row2"><div class="fld"><label for="mv-nome">Nome de quem vem</label><input class="inp" id="mv-nome" value="${esc(m.nome)}" list="dl-nomes" placeholder="Nome" autocomplete="off"></div><div class="fld"><label for="mv-avpos">Em qual posição</label><select class="sel" id="mv-avpos"><option value="">Escolha</option>${livres.map(x=>`<option ${x===m.pos?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div><p class="info">Só neste dia: abre uma posição a mais, a pessoa entra na posição escolhida e quem estava dali para baixo desce uma. Os próximos plantões não mudam.</p>`}
+  if(m.tipo==='avulso'){const livres=r1;
+    campos=`<div class="row2"><div class="fld"><label for="mv-nome">Nome de quem vem</label><input class="inp" id="mv-nome" value="${esc(m.nome)}" list="dl-nomes" placeholder="Nome" autocomplete="off"></div><div class="fld"><label for="mv-avpos">Em qual posição</label><select class="sel" id="mv-avpos"><option value="">Escolha</option>${livres.map(x=>`<option ${x===m.pos?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div><p class="info">Só neste dia: abre uma posição a mais e a pessoa entra na posição escolhida; quem estava nela anda uma posição. Os próximos plantões não mudam.</p>`}
   if(m.tipo==='saida')campos=`<div class="fld"><label for="mv-saida">Quem sai</label>${sel('mv-saida',m.nome,'Escolha')}</div><p class="info">Sem substituto: quem estava abaixo sobe uma posição e a escala passa a ter <b>${Math.max(eq.length-1,0)} posições</b>.</p>`;
   const ev=movEvento();
   abrir(`<form class="dlg-in" id="f-mov" novalidate>${cab('Movimentar equipe',e.nome)}<div class="dlg-b">
