@@ -1132,6 +1132,8 @@ try{document.fonts&&document.fonts.ready.then(ajustarTabelas)}catch(e){}
 function vEscalas(){
   const ess=escalasOrd();if(!ess.length)return vazioGeral();
   const todas=S.escalaSel==='__todas'&&ess.length>1;
+  // ao abrir o site: mostra a escala que tem plantão hoje; se nenhuma tiver, a do próximo plantão mais perto
+  if(!S.escalaSel){const hj=hojeStr();let m=null,md='9999';for(const x of ess){const d=proxima(x,hj);if(d&&d<md){md=d;m=x}}if(m)S.escalaSel=m.id}
   const e=todas?null:(ess.find(x=>x.id===S.escalaSel)||ess[0]);if(e)S.escalaSel=e.id;
   const nomes=todosNomes(),dest=S.destaque===null?(nomes.includes(S.eu)?S.eu:''):S.destaque;
   const head=pageHead('Escalas de plantão','Acompanhe as posições, organize a equipe e deixe o rodízio fluir.',S.podeEditar?`${S.escalas.length?`<button class="btn ghost" data-act="links-todas">${icon('ar')} Links das escalas</button>`:''}<button class="btn pri" data-act="nova-escala">${icon('plus')} Nova escala</button>`:'');
