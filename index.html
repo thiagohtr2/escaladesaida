@@ -154,6 +154,9 @@ body.publico .prox-ver{display:none}
 @media(max-width:760px){.pub-quadro{border-radius:8px;box-shadow:0 4px 18px rgba(15,23,42,.10)}}
 .evt-row{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
 .evt-l1,.evt-l2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evt-l1 .inp{flex:1 1 160px}.evt-l2 .sel{flex:1 1 130px;min-width:0}.evt-l2 .evt-n{flex:0 0 150px}
+.turno{display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:1px 8px 1px 6px;border-radius:999px;font-size:.92em;font-weight:700;white-space:nowrap;vertical-align:1px}
+.turno .ic{width:13px;height:13px}.turno-dia{background:#fff4d6;color:#8a5a00}.turno-noite{background:#e7e8fb;color:#3b3f9a}
+.et-h{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}.et-h .ic{width:12px;height:12px}
 /* Versões anteriores */
 .versoes{list-style:none;display:grid;gap:8px;margin-top:12px;padding:0}.versoes li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .versoes li div{display:grid;gap:2px;min-width:0}.versoes b{font-size:13px}.versoes span{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -240,6 +243,8 @@ const IC={
   swap:'<path d="M7 7.5h12.5L16 4M17 16.5H4.5L8 20"/>',
   cl:'<path d="M14.5 6l-6 6 6 6"/>', cr:'<path d="M9.5 6l6 6-6 6"/>',
   ordenar:'<path d="M7 4v16"/><path d="m3.5 7.5 3.5-3.5 3.5 3.5"/><path d="M17 20V4"/><path d="m13.5 16.5 3.5 3.5 3.5-3.5"/>',
+  sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   img:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9.5" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 3 2.6-2.3L19 17"/>',
   pdf:'<path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
   up:'<path d="M6 14.5l6-6 6 6"/>', down:'<path d="M6 9.5l6 6 6-6"/>',
@@ -284,6 +289,12 @@ function br(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 function brC(s){const[,m,d]=s.split('-');return d+'/'+m}
 function extenso(s){return cap(DIAS[dow(s)])+', '+(+s.slice(8))+' de '+MESES[+s.slice(5,7)-1]}
 function freqTxt(f){return FREQ[f]||('a cada '+f+' dias')}
+/* horário do plantão (opcional): "07h–19h", e se é diurno ou noturno pelo horário de início */
+const horaOk=h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(h||'');
+const horaCurta=h=>h.slice(3)==='00'?h.slice(0,2)+'h':h.slice(0,2)+'h'+h.slice(3);
+function horarioTxt(e){return horaOk(e.horaInicio)&&horaOk(e.horaFim)?horaCurta(e.horaInicio)+'–'+horaCurta(e.horaFim):horaOk(e.horaInicio)?'a partir das '+horaCurta(e.horaInicio):''}
+function turnoDe(e){if(!horaOk(e.horaInicio))return '';const h=+e.horaInicio.slice(0,2);return h>=5&&h<17?'dia':'noite'}
+function turnoHtml(e){const t=turnoDe(e),h=horarioTxt(e);return h?`<span class="turno turno-${t}">${icon(t==='noite'?'lua':'sol')}${esc(h)}</span>`:''}
 function validaData(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')}
 
 /* ================= motor do rodízio ================= */
@@ -781,7 +792,7 @@ function compactar(e){
     (e.entradaPadrao||'ultima')==='ultima'?'':limpo(e.entradaPadrao),e.cor||'',
     Object.entries(dm).filter(([,v])=>v).map(([l,v])=>limpo(l)+(v==='faixa'?'^':v==='ambos'?'*':'_')).join('|'),
     fx.map(x=>limpo(x.rot)+'>'+(x.ancora==='fim'?'':limpo(x.ancora))).join('|'),
-    (e.periodo||'hoje')==='hoje'?'':e.periodo,limpo(e.lideranca),ev,e.fundo||'',e.bordaTabela===false?'0':'',(e.tomFaixa&&e.tomFaixa!=='escura')?e.tomFaixa:'',(e.visivel&&e.visivel!=='inicio')?e.visivel:'',eventuaisDe(e).map(x=>[encodeURIComponent(x.nome),x.regra,+x.n||1,encodeURIComponent(x.pos||''),x.desde?x.desde.replace(/-/g,'').slice(2):''].join(',')).join(';')].join('\n').replace(/\n+$/,'');
+    (e.periodo||'hoje')==='hoje'?'':e.periodo,limpo(e.lideranca),ev,e.fundo||'',e.bordaTabela===false?'0':'',(e.tomFaixa&&e.tomFaixa!=='escura')?e.tomFaixa:'',(e.visivel&&e.visivel!=='inicio')?e.visivel:'',eventuaisDe(e).map(x=>[encodeURIComponent(x.nome),x.regra,+x.n||1,encodeURIComponent(x.pos||''),x.desde?x.desde.replace(/-/g,'').slice(2):''].join(',')).join(';'),(horaOk(e.horaInicio)?e.horaInicio.replace(':',''):'')+(horaOk(e.horaFim)?'-'+e.horaFim.replace(':',''):'')].join('\n').replace(/\n+$/,'');
 }
 function descompactar(txt){
   const c=txt.split('\n');if(c[0]!=='2')throw new Error('link');
@@ -791,7 +802,7 @@ function descompactar(txt){
   const eventos=(c[16]?c[16].split(';'):[]).map((x,i)=>{const [t,kk,a,b]=x.split(',');const tipo=TIPOS[+t],data=addDias(ini,parseInt(kk,36)*f),o={id:'p'+i,tipo,data,criado:i};
     if(tipo==='troca'){o.sai=a;o.entra=b}else{o.nome=a;if(tipo==='ausencia')o.cobre=b||'';if(tipo==='entrada'&&b)o.posicao=b;if(tipo==='fixar')o.rot=b;if(tipo==='avulso')o.pos=b}return o});
   const e={id:'publica',nome:c[3]||'Escala',inicio:ini,frequencia:f,rotulos:lista(c[6]),equipe:lista(c[7]),prefixo:c[8]||'P',sentido:c[9]==='1'?'sobe':'desce',
-    entradaPadrao:c[10]||'ultima',cor:c[11]||'anil',destaques:dest,fixas,periodo:c[14]||'hoje',lideranca:c[15]||'',eventos,fundo:FUNDOS.some(x=>x[0]===c[17])?c[17]:'',bordaTabela:c[18]!=='0',tomFaixa:['clara','media'].includes(c[19])?c[19]:'escura',visivel:['hoje','ult10','10dias'].includes(c[20])?c[20]:'inicio',eventuais:(c[21]||'').split(';').filter(Boolean).map(t=>{const [nm,rg,nn,ps,ds]=t.split(',');return {nome:decodeURIComponent(nm||''),regra:rg,n:+nn||1,pos:decodeURIComponent(ps||''),desde:ds&&ds.length===6?'20'+ds.slice(0,2)+'-'+ds.slice(2,4)+'-'+ds.slice(4,6):''}})};
+    entradaPadrao:c[10]||'ultima',cor:c[11]||'anil',destaques:dest,fixas,periodo:c[14]||'hoje',lideranca:c[15]||'',eventos,fundo:FUNDOS.some(x=>x[0]===c[17])?c[17]:'',bordaTabela:c[18]!=='0',tomFaixa:['clara','media'].includes(c[19])?c[19]:'escura',visivel:['hoje','ult10','10dias'].includes(c[20])?c[20]:'inicio',eventuais:(c[21]||'').split(';').filter(Boolean).map(t=>{const [nm,rg,nn,ps,ds]=t.split(',');return {nome:decodeURIComponent(nm||''),regra:rg,n:+nn||1,pos:decodeURIComponent(ps||''),desde:ds&&ds.length===6?'20'+ds.slice(0,2)+'-'+ds.slice(2,4)+'-'+ds.slice(4,6):''}}),...(()=>{const m=(c[22]||'').match(/^(\d{4})?(?:-(\d{4}))?$/)||[],h=x=>x?x.slice(0,2)+':'+x.slice(2):'';return {horaInicio:h(m[1]),horaFim:h(m[2])}})()};
   return {g,s:c[2]||'',e};
 }
 async function linkCurto(e){
@@ -806,7 +817,7 @@ async function lerLinkPublico(){
   if(code[0]==='z'){if(typeof DecompressionStream!=='function')throw new Error('Este navegador é antigo demais para abrir o link. Atualize o navegador e tente de novo.');const st=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(st).arrayBuffer())}
   return descompactar(new TextDecoder().decode(bytes));
 }
-function escalaParaLink(e){const c=['id','nome','inicio','frequencia','rotulos','prefixo','equipe','sentido','entradaPadrao','cor','destaques','fixas','fixasFim','periodo','lideranca','eventos','fundo','bordaTabela','tomFaixa','visivel','eventuais'];const o={};c.forEach(k=>{if(e[k]!==undefined)o[k]=e[k]});return JSON.parse(JSON.stringify(o))}
+function escalaParaLink(e){const c=['id','nome','inicio','frequencia','rotulos','prefixo','equipe','sentido','entradaPadrao','cor','destaques','fixas','fixasFim','periodo','lideranca','eventos','fundo','bordaTabela','tomFaixa','visivel','eventuais','horaInicio','horaFim'];const o={};c.forEach(k=>{if(e[k]!==undefined)o[k]=e[k]});return JSON.parse(JSON.stringify(o))}
 async function iniciarPublico(){
   S.publico=null;S.publicoErro=null;S.carregandoPublico=true;S.modo='publico';S.podeEditar=false;S.limpa=false;S.view='escalas';
   try{
@@ -936,7 +947,7 @@ function lidHtml(e){return e.lideranca?`<div class="lid-bar">${icon('me')}<span>
 function cardPlantao(e,l,tag){
   const r=rotulos(e,l.equipe.length),nv=novosDe(l);
   return `<article class="duty" style="--ec:${cor(e)}">
-    <header class="duty-h"><div><h3>${esc(e.nome)}</h3><p>${esc(cap(DIAS[dow(l.data)]))} · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p>${e.lideranca?`<p class="duty-lid">Liderança: <b>${esc(e.lideranca)}</b></p>`:''}</div>${tag?`<span class="tag">${esc(tag)}</span>`:''}</header>
+    <header class="duty-h"><div><h3>${esc(e.nome)}</h3><p>${turnoHtml(e)}${esc(cap(DIAS[dow(l.data)]))} · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p>${e.lideranca?`<p class="duty-lid">Liderança: <b>${esc(e.lideranca)}</b></p>`:''}</div>${tag?`<span class="tag">${esc(tag)}</span>`:''}</header>
     <ol class="duty-list">${l.equipe.map((n,i)=>`<li class="${n===S.eu?'eu':''}"><span class="pos ${pc(i)}">${esc(r[i])}</span>${av(n)}<span class="nm">${esc(nomeOuVago(n))}</span><span class="tags">${nv.has(n)?'<span class="mini new">entrou</span>':''}${n===S.eu?'<span class="mini acc">você</span>':''}</span></li>`).join('')}</ol>
     ${notas(l).length?`<p class="duty-note">${icon('swap')}<span>${notas(l).map(ev=>esc(descEv(ev,e,l))).join(' · ')}</span></p>`:''}
     <footer class="duty-f"><button class="lnk" data-act="ver-escala" data-id="${esc(e.id)}">Ver escala completa ${icon('ar')}</button></footer>
@@ -1001,7 +1012,7 @@ function resumoProximo(e){
     return `<li${c?` class="${c}"`:''}><span class="prox-pos">${esc(r[i])}${(l.fixos||{})[l.base[i]]?' · fixo':''}</span><b>${esc(nomeOuVago(n))}${nv.has(n)?'<i class="newdot" title="Entrou nesta data"></i>':''}</b></li>`}).join('');
   const ns=notas(l);
   return `<section class="prox" style="--ac:${cor(e)}" aria-label="Próximo plantão">
-    <header class="prox-h"><div class="prox-quando"><span class="eyebrow">${icon('cal')} Próximo plantão</span><h2>${esc(cap(DIAS[dow(d)]))}, ${+d.slice(8)} de ${MESES[+d.slice(5,7)-1]}</h2><p>${br(d)} · <b>${quando}</b> · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p></div>
+    <header class="prox-h"><div class="prox-quando"><span class="eyebrow">${icon('cal')} Próximo plantão</span><h2>${esc(cap(DIAS[dow(d)]))}, ${+d.slice(8)} de ${MESES[+d.slice(5,7)-1]}</h2><p>${turnoHtml(e)}${br(d)} · <b>${quando}</b> · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p></div>
       <div class="prox-side">${e.lideranca?`<div class="prox-lid"><span>Liderança</span><b>${esc(e.lideranca)}</b></div>`:''}<button class="lnk prox-ver" data-act="dia-painel" data-d="${d}">Ver dia ${icon('ar')}</button></div></header>
     <ol class="prox-grid">${cels}</ol>
     ${ns.length?`<p class="prox-nota">${icon('swap')}${ns.map(ev=>esc(descEv(ev,e,l))).join(' · ')}</p>`:''}
@@ -1093,7 +1104,7 @@ function folha(e,unica){
   const dicaEd=S.podeEditar&&!S.limpa&&S.visao!=='pessoas'?`<span class="dica-ed">${icon('edit')}Clique no nome para ausência ou saída · clique na data para incluir alguém a partir dela</span>`:'';
   const dica=S.visao==='pessoas'?'Deslize para o lado para ver mais datas':S.visao==='planilha'?'Todos os nomes na tela · amplie com dois dedos':'';
   return `<section class="sheet" style="--ac:${cor(e)}" aria-label="${esc(e.nome)}">
-    <div class="sheet-bar"><p>${unica?'':`<b>${esc(e.nome)}</b> · `}Toda ${esc(DIAS[dow(e.inicio)])}${dow(e.inicio)%6?'-feira':''} · ${esc(freqTxt(e.frequencia))} · ${D.n} plantonistas · próximo <b>${brC(D.proxD)}</b></p>
+    <div class="sheet-bar"><p>${unica?'':`<b>${esc(e.nome)}</b> · `}${turnoHtml(e)}Toda ${esc(DIAS[dow(e.inicio)])}${dow(e.inicio)%6?'-feira':''} · ${esc(freqTxt(e.frequencia))} · ${D.n} plantonistas · próximo <b>${brC(D.proxD)}</b></p>
       ${S.podeEditar&&!S.limpa?`<div class="acts"><button class="btn pri sm" data-act="movimentar" data-id="${esc(e.id)}">${icon('swap')} Movimentar equipe</button><button class="btn ghost sm" data-act="incluir" data-id="${esc(e.id)}">${icon('entra')} Incluir plantonista</button><button class="btn ghost sm" data-act="editar-escala" data-id="${esc(e.id)}">${icon('edit')} Editar</button><button class="btn ghost sm" data-act="link-publico" data-id="${esc(e.id)}">${icon('ar')} Link público</button></div>`:''}</div>
     ${lidHtml(e)}${conteudo}
     ${S.limpa?`<div class="legend"><span><i class="sw"></i>Próximo plantão</span><span>${D.linhas.length} plantões a partir de hoje</span></div></section>`:`<div class="legend"><span><i class="sw"></i>Próximo plantão</span><span><i class="newdot" style="margin:0"></i>Entrou na equipe nesta data</span><span>${D.linhas.length} plantões</span><span><i class="vg-sw"></i>Ausência no dia</span>${dicaEd}${dica?`<span class="zoom" style="display:inline-flex">${dica}</span>`:''}</div></section>`}`;
@@ -1133,11 +1144,15 @@ function vEscalas(){
   const ess=escalasOrd();if(!ess.length)return vazioGeral();
   const todas=S.escalaSel==='__todas'&&ess.length>1;
   // ao abrir o site: mostra a escala que tem plantão hoje; se nenhuma tiver, a do próximo plantão mais perto
-  if(!S.escalaSel){const hj=hojeStr();let m=null,md='9999';for(const x of ess){const d=proxima(x,hj);if(d&&d<md){md=d;m=x}}if(m)S.escalaSel=m.id}
+  if(!S.escalaSel){const hj=hojeStr(),agora=new Date(),hm=String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
+    // chave: data do próximo plantão + (se for hoje) prioridade do turno: o que está acontecendo agora, depois o próximo a começar, depois os que já acabaram
+    const chave=x=>{const d=proxima(x,hj);if(!d)return '9';if(d!==hj||!horaOk(x.horaInicio))return d+'1';const ini=x.horaInicio,fim=horaOk(x.horaFim)?x.horaFim:'23:59',vira=fim<=ini;
+      const agoraDentro=vira?hm>=ini:(hm>=ini&&hm<fim);return d+(agoraDentro?'0':hm<ini?'1'+ini:'2')};
+    let m=null,mk='99';for(const x of ess){const k=chave(x);if(k<mk){mk=k;m=x}}if(m)S.escalaSel=m.id}
   const e=todas?null:(ess.find(x=>x.id===S.escalaSel)||ess[0]);if(e)S.escalaSel=e.id;
   const nomes=todosNomes(),dest=S.destaque===null?(nomes.includes(S.eu)?S.eu:''):S.destaque;
   const head=pageHead('Escalas de plantão','Acompanhe as posições, organize a equipe e deixe o rodízio fluir.',S.podeEditar?`${S.escalas.length?`<button class="btn ghost" data-act="links-todas">${icon('ar')} Links das escalas</button>`:''}<button class="btn pri" data-act="nova-escala">${icon('plus')} Nova escala</button>`:'');
-  const tabs=`<div class="esc-barra">${ess.length>1?`<button class="et et-ord" data-act="ordenar" aria-label="Ordenar escalas: ${esc(ORDENS.find(x=>x[0]===ordemAtual())[1])}" title="Ordenar escalas">${icon('ordenar')}<span>${esc({manual:'Ordem',nome:'A–Z',nomeZ:'Z–A',proximo:'Próximo',semana:'Semana'}[ordemAtual()])}</span></button>`:''}<div class="esc-tabs" role="group" aria-label="Selecionar escala (deslize para ver todas)">${ess.length>1?`<button class="et et-todas" data-act="sel-escala" data-id="__todas" aria-pressed="${todas}">${icon('layers')} Todas</button>`:''}${ess.map(x=>`<button class="et" style="--ec:${cor(x)}" data-act="sel-escala" data-id="${esc(x.id)}" aria-pressed="${!todas&&x.id===e.id}"><span class="dot"></span>${esc(x.nome)}</button>`).join('')}</div></div>`;
+  const tabs=`<div class="esc-barra">${ess.length>1?`<button class="et et-ord" data-act="ordenar" aria-label="Ordenar escalas: ${esc(ORDENS.find(x=>x[0]===ordemAtual())[1])}" title="Ordenar escalas">${icon('ordenar')}<span>${esc({manual:'Ordem',nome:'A–Z',nomeZ:'Z–A',proximo:'Próximo',semana:'Semana'}[ordemAtual()])}</span></button>`:''}<div class="esc-tabs" role="group" aria-label="Selecionar escala (deslize para ver todas)">${ess.length>1?`<button class="et et-todas" data-act="sel-escala" data-id="__todas" aria-pressed="${todas}">${icon('layers')} Todas</button>`:''}${ess.map(x=>`<button class="et" style="--ec:${cor(x)}" data-act="sel-escala" data-id="${esc(x.id)}" aria-pressed="${!todas&&x.id===e.id}"><span class="dot"></span>${esc(x.nome)}${horarioTxt(x)?`<small class="et-h">${icon(turnoDe(x)==='noite'?'lua':'sol')}${esc(horaCurta(x.horaInicio))}</small>`:''}</button>`).join('')}</div></div>`;
   const perAtual=todas?(()=>{const ps=[...new Set(ess.map(periodoDe))];return ps.length===1?ps[0]:''})():periodoDe(e);
   const tool=`<div class="sheet-tool box">${segPeriodo(todas?'__todas':e.id,perAtual)}
     <div class="grp"><label class="sr" for="destaque">Destacar plantonista</label><select class="sel" id="destaque"><option value="">Destacar plantonista…</option>${nomes.map(x=>`<option ${x===dest?'selected':''}>${esc(x)}</option>`).join('')}</select><button class="btn pri sm" data-act="limpa" data-v="1" title="Mostra só a partir de hoje, sem os dias antigos e sem as marcações de mudança">${icon('cal')} Escala atualizada</button>${!todas?`<button class="btn ghost sm" data-act="copiar" data-modo="zap" aria-label="Copiar escala como texto">${icon('copy')} Texto</button><button class="btn ghost sm" data-act="copiar" data-modo="tsv" aria-label="Copiar escala para planilha">${icon('copy')} Planilha</button><button class="btn ghost sm" data-act="pdf" data-id="${esc(e.id)}" aria-label="Baixar PDF da escala (próximos 18 meses)" title="Baixar PDF da escala em planilha, próximos 18 meses">${icon('pdf')} PDF</button><button class="btn ghost sm" data-act="imagem" data-id="${esc(e.id)}" aria-label="Baixar imagem da escala em alta qualidade (próximos 18 meses)">${icon('img')} Imagem</button>`:''}</div></div>`;
@@ -1238,7 +1253,7 @@ const dl=()=>`<datalist id="dl-nomes">${todosNomes().map(n=>`<option value="${es
 function abrirFormEscala(e,dup){
   const novo=!e||dup;
   const base=e||{nome:'',inicio:proximaSemana(3),frequencia:14,rotulos:['Plus','Semi'],prefixo:'P',equipe:[],sentido:'desce',entradaPadrao:'ultima',cor:'anil',destaques:['faixa'],eventos:[]};
-  S.form={id:novo?uid('esc-'):e.id,novo,linkId:dup?undefined:base.linkId,nome:dup?base.nome+' (semana alternada)':base.nome,lideranca:base.lideranca||'',visivel:visivelDe(base),fundo:base.fundo||'',tomFaixa:base.tomFaixa||'escura',bordaTabela:base.bordaTabela!==false,periodo:base.periodo||(novo?'tudo':'hoje'),inicio:dup?addDias(base.inicio,7):base.inicio,frequencia:+base.frequencia||14,
+  S.form={id:novo?uid('esc-'):e.id,novo,linkId:dup?undefined:base.linkId,nome:dup?base.nome+' (semana alternada)':base.nome,lideranca:base.lideranca||'',visivel:visivelDe(base),horaInicio:base.horaInicio||'',horaFim:base.horaFim||'',fundo:base.fundo||'',tomFaixa:base.tomFaixa||'escura',bordaTabela:base.bordaTabela!==false,periodo:base.periodo||(novo?'tudo':'hoje'),inicio:dup?addDias(base.inicio,7):base.inicio,frequencia:+base.frequencia||14,
     posicoes:rotulos(base,(base.equipe||[]).length),rotulosBase:rotulos(base,(base.equipe||[]).length),fixas:(()=>{const fx=fixasDe(base);return rotulos(base,(base.equipe||[]).length).map(l=>{const f=fx.find(x=>x.rot===l);return f?(f.ancora==='fim'?'fim':'depois:'+f.ancora):''})})(),prefixo:base.prefixo||'P',equipe:dup?[]:[...(base.equipe||[])],sentido:base.sentido||'desce',entradaPadrao:base.entradaPadrao||'ultima',
     cor:dup?(Object.keys(CORES).find(k=>k!==base.cor)||'azul'):(base.cor||'verde'),destaques:rotulos(base,Math.max((base.equipe||[]).length,1)).map(l=>destLab(base,l)),eventos:dup?[]:[...(base.eventos||[])],ordem:base.ordem||Date.now(),dupDe:dup?base.nome:null};
   S.form.eventuais=eventuaisDe(base).map(x=>Object.assign({},x));
@@ -1272,6 +1287,8 @@ function renderForm(){
     <div class="fld"><label for="fe-lid">Liderança</label><input class="inp" id="fe-lid" data-f="lideranca" value="${esc(f.lideranca)}" placeholder="Ex.: Dr. Pedro" list="dl-nomes" autocomplete="off"><small>Fica em todos os plantões, do primeiro ao último, e não entra no rodízio das posições. Deixe vazio se a escala não tiver liderança.</small></div>
     <div class="row2"><div class="fld"><label for="fe-inicio">Data do primeiro plantão</label><input class="inp" type="date" id="fe-inicio" data-f="inicio" value="${esc(f.inicio)}"><small id="fe-dow">${esc(dowTxt())}</small></div>
       <div class="fld"><label for="fe-freq">Repetição</label><select class="sel" id="fe-freq" data-f="frequencia">${[7,14,21,28].map(v=>`<option value="${v}" ${f.frequencia===v?'selected':''}>${cap(FREQ[v])}</option>`).join('')}</select><small>Duas equipes que se alternam no mesmo dia são duas escalas quinzenais.</small></div></div>
+    <div class="row2"><div class="fld"><label for="fe-hi">Início do plantão</label><input class="inp" type="time" id="fe-hi" data-f="horaInicio" value="${esc(f.horaInicio||'')}"></div>
+      <div class="fld"><label for="fe-hf">Término do plantão</label><input class="inp" type="time" id="fe-hf" data-f="horaFim" value="${esc(f.horaFim||'')}"><small>Opcional. Serve para diferenciar plantão diurno e noturno.</small></div></div>
     <fieldset class="fld"><legend>Posições e equipe</legend><small>Cada posição tem seu nome (Plus, Semi, P1…). Ao lado, quem ocupa a posição no primeiro plantão; o rodízio parte daqui. As setas mudam a pessoa de posição.</small>
       <ol class="team-ed" id="fe-team">${teamHtml()}</ol>
       <div class="add-row"><label class="sr" for="fe-novo">Nome do plantonista</label><input class="inp" id="fe-novo" placeholder="Nome do plantonista" list="dl-nomes" autocomplete="off"><button type="button" class="btn ghost" data-act="fe-add">${icon('plus')} Adicionar</button></div></fieldset>
@@ -1374,7 +1391,7 @@ function salvarForm(){
   if(!['ultima','primeira'].includes(f.entradaPadrao)&&!novos.includes(f.entradaPadrao))f.entradaPadrao=mapa(f.entradaPadrao);
   if(!['ultima','primeira'].includes(f.entradaPadrao)&&!novos.includes(f.entradaPadrao))f.entradaPadrao='ultima';
   f.eventos=f.eventos.map(ev=>ev.tipo==='entrada'&&ev.posicao&&!['ultima','primeira'].includes(ev.posicao)?Object.assign({},ev,{posicao:mapa(ev.posicao)}):ev);
-  const e={id:f.id,linkId:f.linkId,nome:f.nome.trim(),lideranca:(f.lideranca||'').trim().replace(/\s+/g,' '),visivel:f.visivel||'inicio',eventuais:f.eventuaisOk||[],fundo:f.fundo||'',tomFaixa:f.tomFaixa||'escura',bordaTabela:f.bordaTabela!==false,periodo:f.periodo||'hoje',inicio:f.inicio,frequencia:f.frequencia,rotulos:fe.rotulos,prefixo:fe.prefixo,equipe:eq,sentido:f.sentido,entradaPadrao:f.entradaPadrao,cor:f.cor,fixas:fe.fixas,destaques:rs.reduce((m,l,i)=>{if(f.destaques[i])m[l]=f.destaques[i];return m},{}),eventos:f.eventos,ordem:f.ordem};
+  const e={id:f.id,linkId:f.linkId,nome:f.nome.trim(),lideranca:(f.lideranca||'').trim().replace(/\s+/g,' '),visivel:f.visivel||'inicio',horaInicio:horaOk(f.horaInicio)?f.horaInicio:'',horaFim:horaOk(f.horaFim)?f.horaFim:'',eventuais:f.eventuaisOk||[],fundo:f.fundo||'',tomFaixa:f.tomFaixa||'escura',bordaTabela:f.bordaTabela!==false,periodo:f.periodo||'hoje',inicio:f.inicio,frequencia:f.frequencia,rotulos:fe.rotulos,prefixo:fe.prefixo,equipe:eq,sentido:f.sentido,entradaPadrao:f.entradaPadrao,cor:f.cor,fixas:fe.fixas,destaques:rs.reduce((m,l,i)=>{if(f.destaques[i])m[l]=f.destaques[i];return m},{}),eventos:f.eventos,ordem:f.ordem};
   const novo=f.novo;fechar();S.escalaSel=e.id;salvarEscala(e);toast(novo?'Escala criada.':'Escala atualizada.');irPara('escalas');
 }
 
@@ -1597,7 +1614,7 @@ function dadosExport(e){
   // a coluna Data fica sempre no tom escuro, com letra branca (o tom escolhido vale só para as faixas dos nomes)
   const dataA=paraBranco(misturaBranco(ac,.3),3.2),dataB=base;
   const tipos=rM.map(lab=>destCls(e,lab)),temFx=tipos.map(t=>t.includes('fx')),temBd=tipos.map(t=>t.includes('bd'));
-  const lider=(e.lideranca||'').trim(),linha2=['Plantões de '+br(ls[0].data)+' a '+br(ls[ls.length-1].data),ls.length+' plantões'].join('   ·   ');
+  const lider=(e.lideranca||'').trim(),linha2=[horarioTxt(e)?'Plantão '+(turnoDe(e)==='noite'?'noturno':'diurno')+' '+horarioTxt(e):'','Plantões de '+br(ls[0].data)+' a '+br(ls[ls.length-1].data),ls.length+' plantões'].filter(Boolean).join('   ·   ');
   return {MESES,ls,rM,body,ac,zebra,fxA,fxB,txtA,txtB,dataA,dataB,cabEsc,temFx,temBd,linha2,lider};
 }
 const nomeArquivo=(e,ext)=>('Escala '+e.nome).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim()+'.'+ext;
