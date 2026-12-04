@@ -1573,7 +1573,9 @@ function textoEscala(modo){
     const linhas=ls.map(l=>{const rl=rotulos(e,l.equipe.length);return br(l.data)+'\t'+rM.map(lab=>{const i=rl.indexOf(lab);return i<0?'':(l.equipe[i]===''?'Vago':l.equipe[i])}).join('\t')});
     return (e.lideranca?'Liderança\t'+e.lideranca+'\n':'')+['Data\t'+rM.join('\t'),...linhas].join('\n');
   }
-  return '*'+e.nome.toUpperCase()+'*\n'+(e.lideranca?'Liderança: '+e.lideranca+'\n':'')+ls.map(l=>{const r=rotulos(e,l.equipe.length);return br(l.data)+' | '+l.equipe.map((n,i)=>r[i]+': '+nomeOuVago(n)).join(' · ')}).join('\n');
+  // formato para WhatsApp: título em negrito, e cada plantão em bloco (data e uma posição por linha)
+  const topo='*'+e.nome.toUpperCase()+'*'+(e.lideranca?'\nLIDERANÇA: '+e.lideranca:'');
+  return topo+'\n\n'+ls.map(l=>{const r=rotulos(e,l.equipe.length);return br(l.data)+'\n'+l.equipe.map((n,i)=>String(r[i]||'').toUpperCase()+': '+nomeOuVago(n)).join('\n')}).join('\n\n');
 }
 
 /* ================= PDF da escala (planilha, próximos 18 meses) ================= */
