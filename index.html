@@ -157,6 +157,8 @@ body.publico .prox-ver{display:none}
 .turno{display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:1px 8px 1px 6px;border-radius:999px;font-size:.92em;font-weight:700;white-space:nowrap;vertical-align:1px}
 .turno .ic{width:13px;height:13px}.turno-dia{background:#fff4d6;color:#8a5a00}.turno-noite{background:#e7e8fb;color:#3b3f9a}
 .et-h{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}.et-h .ic{width:12px;height:12px}
+.turno-rap{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 -4px}.turno-rap>span{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--ink-2)}.turno-rap .btn{justify-content:center;min-height:42px}
+.turno-rap .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 /* Versões anteriores */
 .versoes{list-style:none;display:grid;gap:8px;margin-top:12px;padding:0}.versoes li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .versoes li div{display:grid;gap:2px;min-width:0}.versoes b{font-size:13px}.versoes span{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1287,6 +1289,7 @@ function renderForm(){
     <div class="fld"><label for="fe-lid">Liderança</label><input class="inp" id="fe-lid" data-f="lideranca" value="${esc(f.lideranca)}" placeholder="Ex.: Dr. Pedro" list="dl-nomes" autocomplete="off"><small>Fica em todos os plantões, do primeiro ao último, e não entra no rodízio das posições. Deixe vazio se a escala não tiver liderança.</small></div>
     <div class="row2"><div class="fld"><label for="fe-inicio">Data do primeiro plantão</label><input class="inp" type="date" id="fe-inicio" data-f="inicio" value="${esc(f.inicio)}"><small id="fe-dow">${esc(dowTxt())}</small></div>
       <div class="fld"><label for="fe-freq">Repetição</label><select class="sel" id="fe-freq" data-f="frequencia">${[7,14,21,28].map(v=>`<option value="${v}" ${f.frequencia===v?'selected':''}>${cap(FREQ[v])}</option>`).join('')}</select><small>Duas equipes que se alternam no mesmo dia são duas escalas quinzenais.</small></div></div>
+    <div class="turno-rap" role="group" aria-label="Preencher horário"><span>Horário:</span><button type="button" class="btn ghost sm ${f.horaInicio==='07:00'&&f.horaFim==='19:00'?'on':''}" data-act="turno-rap" data-hi="07:00" data-hf="19:00">${icon('sol')} Diurno (7h às 19h)</button><button type="button" class="btn ghost sm ${f.horaInicio==='19:00'&&f.horaFim==='07:00'?'on':''}" data-act="turno-rap" data-hi="19:00" data-hf="07:00">${icon('lua')} Noturno (19h às 7h)</button></div>
     <div class="row2"><div class="fld"><label for="fe-hi">Início do plantão</label><input class="inp" type="time" id="fe-hi" data-f="horaInicio" value="${esc(f.horaInicio||'')}"></div>
       <div class="fld"><label for="fe-hf">Término do plantão</label><input class="inp" type="time" id="fe-hf" data-f="horaFim" value="${esc(f.horaFim||'')}"><small>Opcional. Serve para diferenciar plantão diurno e noturno.</small></div></div>
     <fieldset class="fld"><legend>Posições e equipe</legend><small>Cada posição tem seu nome (Plus, Semi, P1…). Ao lado, quem ocupa a posição no primeiro plantão; o rodízio parte daqui. As setas mudam a pessoa de posição.</small>
@@ -1998,6 +2001,7 @@ document.addEventListener('click',async ev=>{
     case 'fe-add':addTeam();break;
     case 'ordenar':abrirOrdenar();break;
     case 'avulso-del':{const e=S.escalas.find(x=>x.id===b.dataset.id);if(e){salvarEscala(Object.assign({},e,{eventos:(e.eventos||[]).filter(x=>x.id!==b.dataset.ev)}));fechar();toast('Avulso removido deste dia.')}}break;
+    case 'turno-rap':if(S.form){S.form.horaInicio=b.dataset.hi;S.form.horaFim=b.dataset.hf;const a=$('#fe-hi'),z=$('#fe-hf');if(a)a.value=b.dataset.hi;if(z)z.value=b.dataset.hf;document.querySelectorAll('[data-act=turno-rap]').forEach(x=>x.classList.toggle('on',x===b))}break;
     case 'ev-add':S.form.eventuais=S.form.eventuais||[];S.form.eventuais.push({id:uid('evt-'),nome:'',regra:'ultimo',n:1,pos:(S.form.posicoes[0]||'').trim(),desde:''});$('#fe-eventuais').innerHTML=eventuaisHtml();$('#ev-n-'+(S.form.eventuais.length-1))?.focus();break;
     case 'ev-del':S.form.eventuais.splice(+b.dataset.i,1);$('#fe-eventuais').innerHTML=eventuaisHtml();break;
     case 'fp-add':S.form.fixosP=S.form.fixosP||[];S.form.fixosP.push({nome:'',i:-1});$('#fe-fixosp').innerHTML=fixosPHtml();$('#fp-n-'+(S.form.fixosP.length-1))?.focus();break;
