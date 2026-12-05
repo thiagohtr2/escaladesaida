@@ -500,7 +500,7 @@ function destLab(e,lab){return destMapa(e)[lab]||''}
 function destCls(e,lab){const d=destLab(e,lab);return d==='faixa'?'fx':d==='borda'?'bd':d==='ambos'?'fx bd':''}
 const cor=e=>CORES[e.cor]||CORES.verde;
 const LS_DADOS='rodizio-plantoes-local-v1',LS_EU='rodizio-plantoes-eu';
-const S={faixaTemp:{},limpa:false,visao:(['planilha','siglas','cartoes','pessoas'].includes(lsGet('rodizio-visao'))?lsGet('rodizio-visao'):'planilha'),modo:'carregando',aviso:'',podeEditar:false,escalas:[],config:{},view:'escalas',dia:hojeStr(),escalaSel:null,faixa:'proximos',destaque:null,busca:'',pessoaSel:null,eu:lsGet(LS_EU)||''};
+const S={faixaTemp:{},limpa:true,visao:(['planilha','siglas','cartoes','pessoas'].includes(lsGet('rodizio-visao'))?lsGet('rodizio-visao'):'planilha'),modo:'carregando',aviso:'',podeEditar:false,escalas:[],config:{},view:'escalas',dia:hojeStr(),escalaSel:null,faixa:'proximos',destaque:null,busca:'',pessoaSel:null,eu:lsGet(LS_EU)||''};
 let db=null;const filas={};
 
 /* ordem das escalas na fileira e nas listas: escolhida pelo botão de ordenar (fica salva) */
@@ -1163,7 +1163,7 @@ function vEscalas(){
   const agenda=`<div class="workspace-heading"><div><h2>Agenda do rodízio</h2><p>A posição de cada pessoa em cada plantão.</p></div>${vis}</div>${tool}`;
   if(S.limpa){
     const hoje=hojeStr(),copia=!todas?`<button class="btn ghost sm" data-act="copiar" data-modo="zap">${icon('copy')} Texto</button><button class="btn ghost sm" data-act="copiar" data-modo="tsv">${icon('copy')} Planilha</button><button class="btn ghost sm" data-act="pdf" data-id="${esc(e.id)}" aria-label="Baixar PDF da escala (próximos 18 meses)">${icon('pdf')} PDF</button><button class="btn ghost sm" data-act="imagem" data-id="${esc(e.id)}" aria-label="Baixar imagem da escala em alta qualidade (próximos 18 meses)">${icon('img')} Imagem</button>`:'';
-    return `<section class="limpa-bar" style="--ac:${todas?'var(--accent)':cor(e)}"><div><div class="eyebrow">${icon('cal')} Escala atualizada</div><h1>${todas?'Todas as escalas':esc(e.nome)}</h1><p>A partir de hoje, ${esc(extenso(hoje))} de ${hoje.slice(0,4)}, já com todas as mudanças aplicadas.</p></div><div class="acts">${copia}<button class="btn pri sm" data-act="limpa" data-v="0">${icon('x')} Voltar à edição</button></div></section>${tabs}<div class="schedule-workspace" style="--ac:${todas?'var(--accent)':cor(e)}"><div class="workspace-heading">${vis}</div>${(todas?ess:[e]).map(x=>folha(x,!todas)).join('')}</div>`;
+    return `<section class="limpa-bar" style="--ac:${todas?'var(--accent)':cor(e)}"><div><div class="eyebrow">${icon('cal')} Escala atualizada</div><h1>${todas?'Todas as escalas':esc(e.nome)}</h1><p>A partir de hoje, ${esc(extenso(hoje))} de ${hoje.slice(0,4)}, já com todas as mudanças aplicadas.</p></div><div class="acts">${copia}${S.podeEditar?`<button class="btn pri sm" data-act="limpa" data-v="0">${icon('edit')} Editar</button>`:''}</div></section>${tabs}<div class="schedule-workspace" style="--ac:${todas?'var(--accent)':cor(e)}"><div class="workspace-heading">${vis}</div>${(todas?ess:[e]).map(x=>folha(x,!todas)).join('')}</div>`;
   }
   if(todas)return `${head}${bannerAviso()}${tabs}<div class="schedule-workspace">${agenda}${ess.map(x=>folha(x,false)).join('')}</div>`;
   const avisos=gerar(e,faixaDatas(e)[1]).flatMap(l=>l.avisos);
