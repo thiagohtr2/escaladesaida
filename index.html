@@ -7,8 +7,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rodízio de Plantões</title>
 <meta name="theme-color" content="#4758d6">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="description" content="Organize as escalas de plantão, acompanhe o rodízio de posições e consulte toda a equipe em um só lugar.">
 <style>
+@font-face{font-family:'Outfit';font-style:normal;font-weight:700;font-display:swap;src:url(/lib/fonts/outfit-latin-700-normal.woff2) format('woff2')}
+.mark .logo{width:78%;height:78%;color:#fff;display:block}
+.brand .mark{background:#3546b7}
+.brand-t b{font-family:'Outfit',var(--f-display),sans-serif!important;letter-spacing:-.02em!important;font-weight:700!important}
 :root{--bg:#f6f7fb;--surface:#fff;--surface-2:#f3f5fa;--ink:#182238;--ink-2:#55637b;--ink-3:#68768c;--line:#e5e9f1;--line-2:#d5dce8;--accent:#4758d6;--accent-2:#3546b7;--accent-ink:#fff;--accent-soft:#eef0ff;--warn:#946414;--warn-soft:#fff7e6;--danger:#b43845;--danger-soft:#fff0f1;--f-display:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--f-body:var(--f-display);--r-lg:18px;--r-md:12px;--r-sm:8px;--shadow:0 3px 12px -8px #20356a22;--p0b:#edf0ff;--p0i:#4253c9;--p1b:#e9f6f2;--p1i:#23745c;--p2b:#eaf2fd;--p2i:#36649e;--p3b:#f3edfb;--p3i:#7955a2;--p4b:#fff0e8;--p4i:#a55e32;--p5b:#f7f2df;--p5i:#82702d;--av-l:94%;--av-i:34%;color-scheme:light}
 *{box-sizing:border-box}html{scroll-padding-top:100px}html,body{margin:0;min-height:100%;-webkit-text-size-adjust:100%}body{background:var(--bg);color:var(--ink);font:400 14px/1.55 var(--f-body);-webkit-font-smoothing:antialiased}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--f-display);letter-spacing:-.035em;line-height:1.25}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button,input,select,textarea,a{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}button:disabled{cursor:not-allowed;opacity:.45}button{transition:background .15s,border-color .15s,color .15s}button:hover:not(:disabled){filter:brightness(.985)}:focus-visible{outline:3px solid #6f7de6;outline-offset:3px;border-radius:6px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.skip{position:fixed;left:250px;top:-100px;z-index:200;padding:12px 20px;background:var(--ink);color:#fff;border-radius:8px}.skip:focus{top:12px}.ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.ic.big{width:48px;height:48px;color:var(--accent)}.num,.tbl,.d{font-variant-numeric:tabular-nums}.muted{color:var(--ink-3)}.eyebrow{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
 /* Persistent navigation and workspace */
@@ -219,7 +226,7 @@ html.pub-cedo main{margin:0 auto!important;max-width:1280px;padding:28px 24px 60
 <header class="top">
   <div class="top-in">
     <button class="brand" data-act="nav" data-v="escalas" aria-label="Rodízio de Plantões, ir para as escalas">
-      <span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 4.2v3.9h-3.9"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+      <span class="mark"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="14" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><rect x="12" y="25" width="32" height="7" rx="3.5" fill="currentColor"/><rect x="12" y="36" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><rect x="12" y="47" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><path d="M50 18c5 4 5 18 0 22" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><polyline points="56,40.2 50,40 51.2,34.1" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="brand-t"><b>Rodízio</b><span id="svc">Escalas de plantão</span></span>
     </button>
     <p class="nav-label">ORGANIZAÇÃO</p>
@@ -249,6 +256,8 @@ html.pub-cedo main{margin:0 auto!important;max-width:1280px;padding:28px 24px 60
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
+const LOGO=`<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="14" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><rect x="12" y="25" width="32" height="7" rx="3.5" fill="currentColor"/><rect x="12" y="36" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><rect x="12" y="47" width="32" height="7" rx="3.5" fill="currentColor" opacity=".4"/><path d="M50 18c5 4 5 18 0 22" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><polyline points="56,40.2 50,40 51.2,34.1" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 'use strict';
 /* ================= utilidades ================= */
 const IC={
@@ -747,7 +756,7 @@ function vLogin(){
   else if(t==='convite'){titulo='Aceitar convite';sub='Crie a senha para ativar a sua conta.';corpo=campo('au-senha','Senha (mínimo 6 caracteres)','password','new-password','required minlength="6"');botao='Ativar conta';links=''}
   else if(t==='confirmar'){titulo='Confirme seu e-mail';sub='';corpo=`<p class="auth-ok">Enviamos um link de confirmação para <b>${esc(S.authEmail||'')}</b>. Abra o e-mail e toque no link para ativar a conta. Se não encontrar, olhe também no spam.</p>`;botao='';links=`<button type="button" class="lnk" data-act="auth" data-v="login">Já confirmei, quero entrar</button>`}
   else{titulo='Entrar';sub='Entre para ver e editar as suas escalas.';corpo=campo('au-email','E-mail','email','email','required')+campo('au-senha','Senha','password','current-password','required');botao='Entrar';links=`${st.disable_signup?'':`<button type="button" class="lnk" data-act="auth" data-v="cadastro">Criar conta</button>`}<button type="button" class="lnk" data-act="auth" data-v="recuperar">Esqueci minha senha</button>`}
-  return `<section class="auth"><div class="auth-card"><div class="pub-brand"><span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 4.2v3.9h-3.9"/></svg></span><span>Rodízio de Plantões</span></div>
+  return `<section class="auth"><div class="auth-card"><div class="pub-brand"><span class="mark">${LOGO}</span><span>Rodízio de Plantões</span></div>
     <h1>${titulo}</h1>${sub?`<p class="auth-sub">${sub}</p>`:''}${msg}${err}
     <form id="f-auth" data-modo="${t}" novalidate>${corpo}${botao?`<button type="submit" class="btn pri auth-btn">${botao}</button>`:''}</form>
     ${links?`<div class="auth-links">${links}</div>`:''}</div>
@@ -934,7 +943,7 @@ function vPublicoCompleto(){
   const vis=`<div class="vis-bar"><span>Visualizar</span><div class="seg" role="group" aria-label="Visualização">${VIS.map(([v,i,t])=>`<button data-act="visao" data-v="${v}" aria-pressed="${S.visao===v}">${icon(i)}${t}</button>`).join('')}</div></div>`;
   const tool=`<div class="sheet-tool box">${segPeriodo(e.id,periodoDe(e))}
     <div class="grp"><label class="sr" for="destaque">Destacar plantonista</label><select class="sel" id="destaque"><option value="">Destacar plantonista…</option>${nomes.map(x=>`<option ${x===dest?'selected':''}>${esc(x)}</option>`).join('')}</select><button class="btn ghost sm" data-act="copiar" data-modo="zap">${icon('copy')} Texto</button><button class="btn ghost sm" data-act="copiar" data-modo="tsv">${icon('copy')} Planilha</button><button class="btn ghost sm" data-act="pdf" data-id="${esc(e.id)}" aria-label="Baixar PDF da escala (próximos 18 meses)">${icon('pdf')} PDF</button><button class="btn ghost sm" data-act="imagem" data-id="${esc(e.id)}" aria-label="Baixar imagem da escala em alta qualidade (próximos 18 meses)">${icon('img')} Imagem</button></div></div>`;
-  return `<header class="pub-head" style="--ac:${cor(e)}"><div class="pub-brand"><span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 4.2v3.9h-3.9"/></svg></span><span>${esc(P.servico||'Rodízio de Plantões')}</span><span class="pub-tag">${icon('me')} Somente visualização</span></div>
+  return `<header class="pub-head" style="--ac:${cor(e)}"><div class="pub-brand"><span class="mark">${LOGO}</span><span>${esc(P.servico||'Rodízio de Plantões')}</span><span class="pub-tag">${icon('me')} Somente visualização</span></div>
     <h1>${esc(e.nome)}</h1><p>Toda ${esc(DIAS[dow(e.inicio)])}${dow(e.inicio)%6?'-feira':''} · ${esc(freqTxt(e.frequencia))}${e.lideranca?` · Liderança: <b>${esc(e.lideranca)}</b>`:''}</p>${P.g?`<p class="pub-meta">${P.fixo?'Atualizada em':'Versão publicada em'} ${esc(dataHora(P.g))}</p>`:''}</header>
     ${resumoProximo(e)}<div class="schedule-workspace" style="--ac:${cor(e)}"><div class="workspace-heading"><div><h2>Escala completa</h2><p>Escolha como prefere ver.</p></div>${vis}</div>${tool}${folha(e,true)}</div>`;
 }
