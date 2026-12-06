@@ -159,6 +159,10 @@ body.publico .prox-ver{display:none}
 .et-h{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}.et-h .ic{width:12px;height:12px}
 .turno-rap{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 -4px}.turno-rap>span{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--ink-2)}.turno-rap .btn{justify-content:center;min-height:42px}
 .turno-rap .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.fer{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 6px 1px 4px;border-radius:999px;background:#fdeee6;color:#b4461b;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;vertical-align:1px}
+.fer .ic{width:11px;height:11px;fill:currentColor;stroke:none}
+th.dc .fer{display:flex;width:max-content;margin:3px 0 0;font-size:9px}
+.ppl thead .fer{display:flex;justify-content:center;margin:3px auto 0;padding:1px 4px}
 /* Versões anteriores */
 .versoes{list-style:none;display:grid;gap:8px;margin-top:12px;padding:0}.versoes li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .versoes li div{display:grid;gap:2px;min-width:0}.versoes b{font-size:13px}.versoes span{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -245,6 +249,7 @@ const IC={
   swap:'<path d="M7 7.5h12.5L16 4M17 16.5H4.5L8 20"/>',
   cl:'<path d="M14.5 6l-6 6 6 6"/>', cr:'<path d="M9.5 6l6 6-6 6"/>',
   ordenar:'<path d="M7 4v16"/><path d="m3.5 7.5 3.5-3.5 3.5 3.5"/><path d="M17 20V4"/><path d="m13.5 16.5 3.5 3.5 3.5-3.5"/>',
+  estrela:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   img:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9.5" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 3 2.6-2.3L19 17"/>',
@@ -290,6 +295,18 @@ function dow(s){return new Date(parse(s)).getUTCDay()}
 function br(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 function brC(s){const[,m,d]=s.split('-');return d+'/'+m}
 function extenso(s){return cap(DIAS[dow(s)])+', '+(+s.slice(8))+' de '+MESES[+s.slice(5,7)-1]}
+/* ---- Feriados (só no site; não aparecem no link, PDF nem imagem): nacionais, da Bahia e de Salvador ---- */
+function pascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=(h+l-7*m+114)%31+1;return y+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0')}
+const FERIADOS_CACHE={};
+function feriadosAno(y){
+  if(FERIADOS_CACHE[y])return FERIADOS_CACHE[y];
+  const p=pascoa(y),m={};
+  [['01-01','Confraternização Universal'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['06-24','São João'],['07-02','Independência da Bahia'],['09-07','Independência do Brasil'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-08','N. Sra. da Conceição da Praia'],['12-25','Natal']].forEach(([md,n])=>m[y+'-'+md]=n);
+  m[addDias(p,-48)]='Carnaval';m[addDias(p,-47)]='Carnaval';m[addDias(p,-2)]='Sexta-feira Santa';
+  return FERIADOS_CACHE[y]=m;
+}
+function feriado(d){if(!d||S.publico||S.publicoErro)return '';return feriadosAno(+d.slice(0,4))[d]||''}
+function ferHtml(d,curto){const f=feriado(d);return f?`<span class="fer" title="Feriado: ${esc(f)}" aria-label="Feriado: ${esc(f)}">${icon('estrela')}${curto?'':esc(f)}</span>`:''}
 function freqTxt(f){return FREQ[f]||('a cada '+f+' dias')}
 /* horário do plantão (opcional): "07h–19h", e se é diurno ou noturno pelo horário de início */
 const horaOk=h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(h||'');
@@ -1014,7 +1031,7 @@ function resumoProximo(e){
     return `<li${c?` class="${c}"`:''}><span class="prox-pos">${esc(r[i])}${(l.fixos||{})[l.base[i]]?' · fixo':''}</span><b>${esc(nomeOuVago(n))}${nv.has(n)?'<i class="newdot" title="Entrou nesta data"></i>':''}</b></li>`}).join('');
   const ns=notas(l);
   return `<section class="prox" style="--ac:${cor(e)}" aria-label="Próximo plantão">
-    <header class="prox-h"><div class="prox-quando"><span class="eyebrow">${icon('cal')} Próximo plantão</span><h2>${esc(cap(DIAS[dow(d)]))}, ${+d.slice(8)} de ${MESES[+d.slice(5,7)-1]}</h2><p>${turnoHtml(e)}${br(d)} · <b>${quando}</b> · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p></div>
+    <header class="prox-h"><div class="prox-quando"><span class="eyebrow">${icon('cal')} Próximo plantão</span><h2>${esc(cap(DIAS[dow(d)]))}, ${+d.slice(8)} de ${MESES[+d.slice(5,7)-1]}</h2><p>${turnoHtml(e)}${ferHtml(d)}${br(d)} · <b>${quando}</b> · ${esc(freqTxt(e.frequencia))} · ${l.equipe.length} plantonistas</p></div>
       <div class="prox-side">${e.lideranca?`<div class="prox-lid"><span>Liderança</span><b>${esc(e.lideranca)}</b></div>`:''}<button class="lnk prox-ver" data-act="dia-painel" data-d="${d}">Ver dia ${icon('ar')}</button></div></header>
     <ol class="prox-grid">${cels}</ol>
     ${ns.length?`<p class="prox-nota">${icon('swap')}${ns.map(ev=>esc(descEv(ev,e,l))).join(' · ')}</p>`:''}
@@ -1084,19 +1101,19 @@ function vPlanilha(e,D,sig){
     const rl=rotulos(e,l.equipe.length);
     const cells=D.rMax.map((lab,j)=>{const i=rl.indexOf(lab),p=i<0?undefined:l.equipe[i];const c0=destCls(e,lab);if(p===undefined)return `<td class="na ${c0}">—</td>`;const c=[c0,p===D.dest?'hl':'',p===S.eu?'eu':'',p===''?'vago':'',!S.limpa&&mudouNoDia(l,i)?'pont':''].join(' ').replace(/\s+/g,' ').trim();const txt=p===''?(sig?'—':'Vago'):esc(sig?sg[p]:p);return `<td${c?` class="${c}"`:''}${sig&&p?` title="${esc(p)}"`:''}>${celBtn(e,l,i,txt+(!S.limpa&&nv.has(p)?'<i class="newdot" title="Entrou nesta data"></i>':''))}</td>`}).join('');
     const ns=S.limpa?[]:notas(l);const note=ns.length?`<tr class="note"><td colspan="${D.maxN+1}">${icon('swap')}${br(l.data)}: ${ns.map(ev=>esc(descEv(ev,e,l))).join(' · ')}</td></tr>`:'';
-    return `<tr class="lin ${past?'past':''} ${nx?'next':''}"><th scope="row" class="dc">${S.podeEditar&&!S.limpa?`<button type="button" class="cel cel-data" data-act="data-entrada" data-id="${esc(e.id)}" data-d="${l.data}" title="Incluir plantonista a partir desta data" aria-label="Incluir plantonista a partir de ${br(l.data)}">`:''}<span class="dl">${br(l.data)}</span><span class="ds">${brC(l.data)}/${l.data.slice(2,4)}</span>${S.podeEditar&&!S.limpa?'</button>':''}</th>${cells}</tr>${note}`;
+    return `<tr class="lin ${past?'past':''} ${nx?'next':''}"><th scope="row" class="dc">${S.podeEditar&&!S.limpa?`<button type="button" class="cel cel-data" data-act="data-entrada" data-id="${esc(e.id)}" data-d="${l.data}" title="Incluir plantonista a partir desta data" aria-label="Incluir plantonista a partir de ${br(l.data)}">`:''}<span class="dl">${br(l.data)}</span><span class="ds">${brC(l.data)}/${l.data.slice(2,4)}</span>${ferHtml(l.data)}${S.podeEditar&&!S.limpa?'</button>':''}</th>${cells}</tr>${note}`;
   }).join('');
   return `${sig?`<div class="leg-sig" aria-label="Legenda das siglas">${usados.map(n=>`<span><b>${esc(sg[n])}</b>${esc(n)}</span>`).join('')}</div>`:''}<div class="grade-wrap" tabindex="0" role="region" aria-label="Planilha de posições da escala"><table class="grade${sig?' sig':''}"><caption>${esc(e.nome)}</caption><thead><tr><th scope="col" class="dc">DATA</th>${D.rMax.map(r=>`<th scope="col" class="${destCls(e,r)}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${D.maxN+1}" class="na">Nenhum plantão no período.</td></tr>`}</tbody></table></div>`;
 }
 function vCartoes(e,D){
   return `<div class="dcards">${D.linhas.map(l=>{
     const past=l.data<D.hoje,nx=l.data===D.proxD,nv=novosDe(l),r=rotulos(e,l.equipe.length);
-    return `<article class="dcard ${past?'past':''} ${nx?'next':''}"><div class="dcard-h">${br(l.data)}<span>${nx?'Próximo plantão':esc(DIAS[dow(l.data)])}</span></div><div class="dcard-b">${l.equipe.map((p,i)=>{const inner=`<em>${esc(r[i])}</em><span>${esc(nomeOuVago(p))}${nv.has(p)?'<i class="newdot"></i>':''}</span>`;return `<div class="${[destCls(e,r[i]),p===D.dest?'hl':'',p===S.eu?'eu':'',p===''?'vago':'',mudouNoDia(l,i)?'pont':''].join(' ').replace(/\s+/g,' ').trim()}">${S.podeEditar&&!S.limpa?celBtn(e,l,i,inner,'cel-card'):inner}</div>`}).join('')}</div>${!S.limpa&&notas(l).length?`<p class="dcard-n">${notas(l).map(ev=>esc(descEv(ev,e,l))).join(' · ')}</p>`:''}</article>`;
+    return `<article class="dcard ${past?'past':''} ${nx?'next':''}"><div class="dcard-h">${br(l.data)}${ferHtml(l.data)}<span>${nx?'Próximo plantão':esc(DIAS[dow(l.data)])}</span></div><div class="dcard-b">${l.equipe.map((p,i)=>{const inner=`<em>${esc(r[i])}</em><span>${esc(nomeOuVago(p))}${nv.has(p)?'<i class="newdot"></i>':''}</span>`;return `<div class="${[destCls(e,r[i]),p===D.dest?'hl':'',p===S.eu?'eu':'',p===''?'vago':'',mudouNoDia(l,i)?'pont':''].join(' ').replace(/\s+/g,' ').trim()}">${S.podeEditar&&!S.limpa?celBtn(e,l,i,inner,'cel-card'):inner}</div>`}).join('')}</div>${!S.limpa&&notas(l).length?`<p class="dcard-n">${notas(l).map(ev=>esc(descEv(ev,e,l))).join(' · ')}</p>`:''}</article>`;
   }).join('')||'<p class="muted">Nenhum plantão no período.</p>'}</div>`;
 }
 function vPessoas(e,D){
   const ordem=[...(D.lp.base||D.lp.equipe)].filter(Boolean);D.linhas.forEach(l=>l.equipe.forEach(p=>{if(p&&!ordem.includes(p))ordem.push(p)}));
-  const head=D.linhas.map(l=>`<th scope="col" class="${l.data===D.proxD?'nx':''}">${brC(l.data)}<small>${l.data.slice(0,4)}</small></th>`).join('');
+  const head=D.linhas.map(l=>`<th scope="col" class="${l.data===D.proxD?'nx':''}">${brC(l.data)}<small>${l.data.slice(0,4)}</small>${ferHtml(l.data,true)}</th>`).join('');
   const rows=ordem.map(p=>`<tr class="${p===D.dest?'hl':''}"><th scope="row">${esc(p)}${p===S.eu?' · você':''}</th>${D.linhas.map(l=>{const i=l.equipe.indexOf(p);if(i<0)return `<td class="na"><span class="pv">—</span></td>`;const r=rotulos(e,l.equipe.length);return `<td class="${[destCls(e,r[i]),l.data===D.proxD?'nx':''].join(' ').trim()}"><span class="pv">${esc(r[i])}</span></td>`}).join('')}</tr>`).join('');
   return `<div class="ppl-wrap" tabindex="0" role="region" aria-label="Posições por pessoa, deslize para ver mais datas"><table class="ppl"><caption class="sr">${esc(e.nome)} por plantonista</caption><thead><tr><th scope="col">${esc(e.nome)}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
