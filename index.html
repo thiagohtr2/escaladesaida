@@ -161,6 +161,11 @@ body.publico .prox-ver{display:none}
 .turno-rap .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .fer{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 6px 1px 4px;border-radius:999px;background:#fdeee6;color:#b4461b;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;vertical-align:1px}
 .fer .ic{width:11px;height:11px;fill:currentColor;stroke:none}
+.fer.com{background:#eef0fb;color:#4a52a8}
+.chk-borda b .ic{width:13px;height:13px;fill:currentColor;stroke:none;vertical-align:-1px;color:#b4461b}.chk-borda b .ic.ic-brilho{color:#4a52a8}
+.fer+.fer{margin-left:3px}
+th.dc .fer+.fer{margin-left:0}
+.ppl thead .fer+.fer{margin-left:auto}
 th.dc .fer{display:flex;width:max-content;margin:3px 0 0;font-size:9px}
 .ppl thead .fer{display:flex;justify-content:center;margin:3px auto 0;padding:1px 4px}
 /* Versões anteriores */
@@ -249,6 +254,7 @@ const IC={
   swap:'<path d="M7 7.5h12.5L16 4M17 16.5H4.5L8 20"/>',
   cl:'<path d="M14.5 6l-6 6 6 6"/>', cr:'<path d="M9.5 6l6 6-6 6"/>',
   ordenar:'<path d="M7 4v16"/><path d="m3.5 7.5 3.5-3.5 3.5 3.5"/><path d="M17 20V4"/><path d="m13.5 16.5 3.5 3.5 3.5-3.5"/>',
+  brilho:'<path d="M12 2.5c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><path d="M19 15.5c.25 1.9 1 2.65 2.9 2.9-1.9.25-2.65 1-2.9 2.9-.25-1.9-1-2.65-2.9-2.9 1.9-.25 2.65-1 2.9-2.9z"/>',
   estrela:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -295,18 +301,31 @@ function dow(s){return new Date(parse(s)).getUTCDay()}
 function br(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 function brC(s){const[,m,d]=s.split('-');return d+'/'+m}
 function extenso(s){return cap(DIAS[dow(s)])+', '+(+s.slice(8))+' de '+MESES[+s.slice(5,7)-1]}
-/* ---- Feriados (só no site; não aparecem no link, PDF nem imagem): nacionais, da Bahia e de Salvador ---- */
+/* ---- Feriados e datas comemorativas (só no site; não aparecem no link, PDF nem imagem) ----
+   tipos: nac = feriado nacional · loc = feriado da Bahia/Salvador · com = data comemorativa */
 function pascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=(h+l-7*m+114)%31+1;return y+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0')}
+function nDomingo(y,mes,n){const d1=y+'-'+String(mes).padStart(2,'0')+'-01';return addDias(d1,(7-dow(d1))%7+7*(n-1))}
 const FERIADOS_CACHE={};
 function feriadosAno(y){
   if(FERIADOS_CACHE[y])return FERIADOS_CACHE[y];
-  const p=pascoa(y),m={};
-  [['01-01','Confraternização Universal'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['06-24','São João'],['07-02','Independência da Bahia'],['09-07','Independência do Brasil'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-08','N. Sra. da Conceição da Praia'],['12-25','Natal']].forEach(([md,n])=>m[y+'-'+md]=n);
-  m[addDias(p,-48)]='Carnaval';m[addDias(p,-47)]='Carnaval';m[addDias(p,-2)]='Sexta-feira Santa';
+  const p=pascoa(y),m={},add=(d,n,t)=>{(m[d]=m[d]||[]).push({n,t})};
+  [['01-01','Confraternização Universal'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['09-07','Independência do Brasil'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']].forEach(([md,n])=>add(y+'-'+md,n,'nac'));
+  add(addDias(p,-48),'Carnaval','nac');add(addDias(p,-47),'Carnaval','nac');add(addDias(p,-2),'Sexta-feira Santa','nac');
+  [['06-24','São João'],['07-02','Independência da Bahia'],['12-08','N. Sra. da Conceição da Praia']].forEach(([md,n])=>add(y+'-'+md,n,'loc'));
+  // comemorativas
+  const reis=y+'-01-06',dom1=addDias(reis,7-dow(reis)||7);
+  add(addDias(dom1,4),'Lavagem do Bonfim','com');// quinta antes do 2º domingo depois de Reis
+  [['02-02','Festa de Iemanjá'],['03-08','Dia Internacional da Mulher'],['05-12','Dia da Enfermagem'],['06-12','Dia dos Namorados'],['06-23','Véspera de São João'],['10-12','Dia das Crianças'],['10-15','Dia do Professor'],['10-16','Dia do Anestesiologista'],['10-18','Dia do Médico'],['12-24','Véspera de Natal'],['12-31','Véspera de Ano-Novo']].forEach(([md,n])=>add(y+'-'+md,n,'com'));
+  add(addDias(p,-46),'Quarta-feira de Cinzas','com');add(p,'Páscoa','com');add(addDias(p,60),'Corpus Christi','com');
+  add(nDomingo(y,5,2),'Dia das Mães','com');add(nDomingo(y,8,2),'Dia dos Pais','com');
+  Object.values(m).forEach(v=>v.sort((a,b)=>(a.t==='com')-(b.t==='com')));
   return FERIADOS_CACHE[y]=m;
 }
-function feriado(d){if(!d||S.publico||S.publicoErro)return '';return feriadosAno(+d.slice(0,4))[d]||''}
-function ferHtml(d,curto){const f=feriado(d);return f?`<span class="fer" title="Feriado: ${esc(f)}" aria-label="Feriado: ${esc(f)}">${icon('estrela')}${curto?'':esc(f)}</span>`:''}
+const TIPOS_DATA=[['nac','Feriados nacionais','Natal, Carnaval, Tiradentes, Finados…'],['loc','Feriados da Bahia e de Salvador','2 de Julho, São João e Conceição da Praia.'],['com','Datas comemorativas','Dia das Mães, Dia do Médico, Iemanjá, Lavagem do Bonfim…']];
+function datasVer(){const c=(S.config&&S.config.datas)||{};return {nac:c.nac!==false,loc:c.loc!==false,com:c.com!==false}}
+function datasDia(d){if(!d||S.publico||S.publicoErro)return [];const v=datasVer();return (feriadosAno(+d.slice(0,4))[d]||[]).filter(x=>v[x.t])}
+function feriado(d){const f=datasDia(d).find(x=>x.t!=='com');return f?f.n:''}
+function ferHtml(d,curto){return datasDia(d).map(x=>{const com=x.t==='com',rot=(com?'Data comemorativa: ':'Feriado: ')+x.n;return `<span class="fer${com?' com':''}" title="${esc(rot)}" aria-label="${esc(rot)}">${icon(com?'brilho':'estrela')}${curto?'':esc(x.n)}</span>`}).join('')}
 function freqTxt(f){return FREQ[f]||('a cada '+f+' dias')}
 /* horário do plantão (opcional): "07h–19h", e se é diurno ou noturno pelo horário de início */
 const horaOk=h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(h||'');
@@ -1573,6 +1592,7 @@ function abrirAjustes(){
   abrir(`<form class="dlg-in" id="f-aj" novalidate>${cab('Ajustes')}<div class="dlg-b">
     <div class="fld"><label for="aj-svc">Nome do serviço ou hospital</label><input class="inp" id="aj-svc" value="${esc(S.config.servico||'')}" placeholder="Ex.: Anestesiologia, Hospital X" ${S.podeEditar?'':'disabled'}><small>${S.podeEditar?'Aparece no topo para toda a equipe.':'Só a coordenação pode alterar.'}</small></div>
     <div class="fld"><label for="aj-eu">Quem é você neste aparelho</label><select class="sel" id="aj-eu"><option value="">Ninguém</option>${nomes.map(n=>`<option ${n===S.eu?'selected':''}>${esc(n)}</option>`).join('')}</select><small>Destaca seu nome nas escalas e mostra seus plantões no painel. Fica só neste navegador.</small></div>
+    <fieldset class="fld"><legend>Datas no calendário</legend><small>Aparecem só aqui no site, ao lado da data. Não vão para o link, PDF nem imagem.</small>${TIPOS_DATA.map(([k,n,ex])=>`<label class="chk-borda"><input type="checkbox" name="dt-${k}" ${datasVer()[k]?'checked':''}><span><b>${icon(k==='com'?'brilho':'estrela',k==='com'?'ic-brilho':'')} ${n}</b><span>${ex}</span></span></label>`).join('')}</fieldset>
     ${S.modo==='nuvem'&&NUVEM.sessao?`<div class="fld"><span style="font-weight:600;font-size:12px">Conta</span><div class="conta-box"><span>${esc(NUVEM.sessao.nome?NUVEM.sessao.nome+' · ':'')}${esc(NUVEM.sessao.email||'')}</span><button type="button" class="btn ghost sm" data-act="sair">${icon('sai')} Sair da conta</button></div><button type="button" class="lnk" data-act="versoes" style="justify-self:start;margin-top:6px">${icon('layers')} Versões anteriores (restaurar)</button></div>`:''}
   </div><div class="dlg-f"><span class="sp"></span><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button type="submit" class="btn pri">Salvar</button></div></form>`);
 }
@@ -2095,7 +2115,7 @@ dlg.addEventListener('submit',ev=>{
   else if(id==='f-mov')aplicarMov();
   else if(id==='f-sg')aplicarSg();
   else if(id==='f-cel')aplicarCel();
-  else if(id==='f-aj'){const eu=$('#aj-eu').value;S.eu=eu;lsSet(LS_EU,eu);S.destaque=null;const sv=$('#aj-svc').value.trim();const mudou=S.podeEditar&&sv!==(S.config.servico||'');fechar();if(mudou)salvarConfig(Object.assign({},S.config,{servico:sv}));else render();toast('Ajustes salvos.')}
+  else if(id==='f-aj'){const eu=$('#aj-eu').value;S.eu=eu;lsSet(LS_EU,eu);S.destaque=null;const sv=$('#aj-svc').value.trim();const dt={};TIPOS_DATA.forEach(([k])=>dt[k]=!!$('#f-aj [name=dt-'+k+']').checked);const dv=datasVer(),mudouDt=TIPOS_DATA.some(([k])=>dt[k]!==dv[k]);const mudou=(S.podeEditar&&sv!==(S.config.servico||''))||mudouDt;fechar();if(mudou)salvarConfig(Object.assign({},S.config,S.podeEditar?{servico:sv}:{},mudouDt?{datas:dt}:{}));else render();toast('Ajustes salvos.')}
 });
 
 iniciar();
