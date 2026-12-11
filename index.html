@@ -128,6 +128,7 @@ body.publico .prox-ver{display:none}
 .tom-faixa{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0 4px}
 .tom-faixa>span{display:grid;gap:2px;font-size:13px}.tom-faixa>span span{font-size:12px;color:var(--ink-3)}
 .tom-faixa .seg{display:flex;gap:6px;flex-wrap:wrap}
+.exp-data{margin:-2px 0 4px 34px}.exp-data .inp{max-width:220px}
 .fonte-ed{display:grid;gap:10px}.fonte-row{display:grid;gap:5px}.fonte-ops{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
 .fonte-op{flex:none;display:grid;justify-items:center;gap:3px;width:62px;padding:5px 4px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:9.5px;color:var(--ink-3);font-weight:600;line-height:1.2}
 .fonte-op b{display:grid;place-items:center;width:100%;height:28px;border-radius:6px;background:var(--fb);color:var(--tx);font-size:14px;font-weight:800;box-shadow:inset 0 0 0 1px #0000000f}
@@ -1617,6 +1618,26 @@ function abrirAjustes(){
   </div><div class="dlg-f"><span class="sp"></span><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button type="submit" class="btn pri">Salvar</button></div></form>`);
 }
 
+/* ---- baixar PDF ou imagem: escolher desde quando ---- */
+const DESDE=[['hoje','A partir de hoje','Os plantões de hoje em diante.'],['ult10','Últimos 10 plantões','Inclui os 10 plantões antes de hoje.'],['data','A partir de uma data','Escolha o dia abaixo.'],['inicio','Desde o começo','Desde o primeiro plantão da escala.']];
+function abrirExport(tipo,e){
+  if(!e)return;
+  const ult=S.ultDesde||{},modo=DESDE.some(x=>x[0]===ult.modo)?ult.modo:visivelDe(e),data=ult.data||hojeStr();
+  abrir(`<form class="dlg-in" id="f-exp" data-tipo="${tipo}" data-id="${esc(e.id)}" novalidate>${cab(tipo==='pdf'?'Baixar PDF':'Baixar imagem',e.nome)}<div class="dlg-b">
+    <fieldset class="fld"><legend>Mostrar a escala</legend><small>Sempre até 18 meses à frente.</small><div class="radios">${DESDE.map(([v,t,d])=>`<label class="radio"><input type="radio" name="exp-modo" value="${v}" ${v===modo?'checked':''}><span><b>${t}</b><span>${d}</span></span></label>${v==='data'?`<div class="exp-data"><label class="sr" for="exp-data">Data inicial</label><input type="date" class="inp" id="exp-data" value="${esc(data)}"></div>`:''}`).join('')}</div></fieldset>
+  </div><div class="dlg-f"><span class="sp"></span><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button type="submit" class="btn pri">${icon(tipo==='pdf'?'pdf':'img')} ${tipo==='pdf'?'Baixar PDF':'Baixar imagem'}</button></div></form>`);
+}
+async function enviarExport(f){
+  const e=S.escalas.find(x=>x.id===f.dataset.id);if(!e)return;
+  const modo=(f.querySelector('[name=exp-modo]:checked')||{}).value||visivelDe(e),data=$('#exp-data').value;
+  if(modo==='data'&&!/^\d{4}-\d{2}-\d{2}$/.test(data)){toast('Escolha a data inicial.',true);$('#exp-data').focus();return}
+  S.ultDesde={modo,data:data||hojeStr()};
+  const btn=f.querySelector('button[type=submit]'),desde={modo,data};
+  await (f.dataset.tipo==='pdf'?baixarPdf:baixarImagem)(e,btn,desde);
+  if(dlg.querySelector('#f-exp'))fechar();
+}
+dlg.addEventListener('input',ev=>{if(ev.target&&ev.target.id==='exp-data'){const r=dlg.querySelector('[name=exp-modo][value=data]');if(r)r.checked=true}});
+
 /* ---- copiar ---- */
 function copiarTexto(t){
   const fb=()=>abrir(`<div class="dlg-in">${cab('Copiar escala','Selecione o texto abaixo e copie.')}<div class="dlg-b"><label class="sr" for="cp-ta">Texto da escala</label><textarea class="copy-ta" id="cp-ta" readonly>${esc(t)}</textarea></div><div class="dlg-f"><span class="sp"></span><button class="btn pri" data-act="fechar">Pronto</button></div></div>`);
@@ -1655,12 +1676,14 @@ const lumin=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055
 /* escurece até o texto branco ficar bem legível */
 const paraBranco=(c,min=4.6)=>{let x=c.slice(),i=0;while(1.05/(lumin(x)+.05)<min&&i++<30)x=escurecer(x,.93);return x};
 /* Dados e cores usados no PDF e na imagem (mesmo visual) */
-function dadosExport(e){
-  const MESES=18,hoje=hojeStr(),ate=(()=>{const [y,m,d]=hoje.split('-').map(Number),x=new Date(Date.UTC(y,m-1+MESES,d));return x.toISOString().slice(0,10)})();
-  // o que as pessoas veem: a partir de hoje, últimos 10 dias ou desde o começo da escala
-  const vis=visivelDe(e),todas=gerar(e,ate);
+function dadosExport(e,desde){
+  // desde: escolhido na hora de baixar ({modo:'hoje'|'ult10'|'inicio'|'data',data}); sem ele, vale o "O que as pessoas veem" da escala
+  const MESES=18,hoje=hojeStr(),modo=desde&&desde.modo||visivelDe(e),dt=modo==='data'&&/^\d{4}-\d{2}-\d{2}$/.test(desde.data||'')?desde.data:'';
+  const ref=dt&&dt>hoje?dt:hoje,ate=(()=>{const [y,m,d]=ref.split('-').map(Number),x=new Date(Date.UTC(y,m-1+MESES,d));return x.toISOString().slice(0,10)})();
+  const vis=modo==='data'&&!dt?'hoje':modo,todas=gerar(e,ate);
   let ls=todas;
   if(vis==='hoje')ls=todas.filter(l=>l.data>=hoje);
+  else if(vis==='data')ls=todas.filter(l=>l.data>=dt);
   else if(vis==='ult10'){const i=todas.findIndex(l=>l.data>=hoje),corte=i<0?todas.length:i;ls=todas.slice(Math.max(0,corte-10))}
   if(!ls.length)return {MESES,ls};
   const maxN=Math.max(1,...ls.map(l=>l.equipe.length)),rM=rotulos(e,maxN);
@@ -1807,7 +1830,7 @@ function arteFundo(g,W,H,ac,v,t){
 /* Desenha a escala (mesmo visual do PDF) num canvas em alta resolução */
 function desenharImagem(e,opc){
   opc=opc||{};
-  const D=dadosExport(e);
+  const D=dadosExport(e,opc.desde);
   if(!D.ls.length)return null;
   const {rM,body,ac,zebra,fxA,fxB,cabEsc,temFx,temBd}=D;
   const FONTE='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
@@ -1903,12 +1926,12 @@ function desenharImagem(e,opc){
   cv.hojeY=iProx>=0?bandaT/H:null;cv.cab=[topo/H,altCab/H];   // cabeçalho da tabela (para ficar preso no topo do link)   // posição da faixa HOJE (fração da altura), para o link rolar até ela
   return cv;
 }
-async function baixarImagem(e,btn){
+async function baixarImagem(e,btn,desde){
   if(!e)return;
   const rot=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.innerHTML=icon('img')+' Gerando…'}
   try{
-    const cv=desenharImagem(e);
-    if(!cv){toast('Não há plantões nos próximos 18 meses.',true);return}
+    const cv=desenharImagem(e,{desde});
+    if(!cv){toast('Não há plantões nesse período.',true);return}
     const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));
     if(!blob)throw new Error('png');
     const nome=nomeArquivo(e,'png'),arq=new File([blob],nome,{type:'image/png'});
@@ -1922,14 +1945,14 @@ async function baixarImagem(e,btn){
   finally{if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}}
 }
 
-async function baixarPdf(e,btn){
+async function baixarPdf(e,btn,desde){
   if(!e)return;
   const rot=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.innerHTML=icon('pdf')+' Gerando…'}
   try{
     try{await carregarPdf()}catch(err){toast('Não foi possível carregar o gerador de PDF. Verifique a internet e tente de novo.',true);return}
     const {jsPDF}=window.jspdf,autoTable=window.autoTable;
-    const D=dadosExport(e);
-    if(!D.ls.length){toast('Não há plantões nos próximos '+D.MESES+' meses.',true);return}
+    const D=dadosExport(e,desde);
+    if(!D.ls.length){toast('Não há plantões nesse período.',true);return}
     const {ls,rM,body,ac,zebra,fxA,fxB,cabEsc,temFx,temBd}=D;
     const deitado=rM.length>8,doc=new jsPDF({orientation:deitado?'landscape':'portrait',unit:'mm',format:'a4'});
     const arte=FUNDOS.some(x=>x[0]&&x[0]===e.fundo)?e.fundo:'',dy=arte?3:0;   // com fundo, um pouco mais de margem para a arte aparecer
@@ -2053,8 +2076,8 @@ document.addEventListener('click',async ev=>{
       const l=linhaEm(e,proxima(e,evx.data));
       if(await confirmar('Desfazer mudança?','"'+descEv(evx,e,l)+'" será removida e a escala será recalculada a partir de '+br(proxima(e,evx.data))+'.','Desfazer',true)){salvarEscala(Object.assign({},e,{eventos:e.eventos.filter(x=>x.id!==evx.id)}));toast('Mudança desfeita.')}}break;
     case 'copiar':copiarTexto(textoEscala(b.dataset.modo));break;
-    case 'pdf':baixarPdf(esc0(),b);break;
-    case 'imagem':baixarImagem(esc0(),b);break;
+    case 'pdf':abrirExport('pdf',esc0());break;
+    case 'imagem':abrirExport('img',esc0());break;
     case 'sel-pessoa':S.pessoaSel=b.dataset.n;render();if(matchMedia('(max-width:899px)').matches)$('.pd-h')?.scrollIntoView({block:'start',behavior:'smooth'});break;
     case 'eu-set':S.eu=b.dataset.n;lsSet(LS_EU,S.eu);S.destaque=null;render();toast('Seus plantões aparecem no painel.');break;
     case 'eu-limpar':case 'eu-trocar':S.eu='';lsSet(LS_EU,'');S.destaque=null;render();break;
@@ -2139,6 +2162,7 @@ dlg.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='fe-novo
 dlg.addEventListener('submit',ev=>{
   ev.preventDefault();const id=ev.target.id;
   if(id==='f-escala')salvarForm();
+  else if(id==='f-exp')enviarExport(ev.target);
   else if(id==='f-mov')aplicarMov();
   else if(id==='f-sg')aplicarSg();
   else if(id==='f-cel')aplicarCel();
