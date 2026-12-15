@@ -449,7 +449,7 @@ function montarLinha(e,st,fx){
 }
 /* ---- Plantonistas eventuais: não entram no rodízio; vêm só em alguns plantões (ex.: último sábado do mês).
    No dia em que vêm, abre uma posição a mais; a cada vinda descem uma posição (P1→P2→…→volta ao início). ---- */
-const REGRAS_EVENTUAL=[['ultimo','Último plantão do mês'],['primeiro','Primeiro plantão do mês'],['enesimo','Plantão Nº do mês'],['cadaN','A cada N plantões']];
+const REGRAS_EVENTUAL=[['ultimo','Último plantão do mês'],['primeiro','Primeiro plantão do mês'],['enesimo','Plantão Nº do mês'],['cadaN','A cada N plantões'],['semanas','A cada N semanas']];
 function eventuaisDe(e){return (Array.isArray(e&&e.eventuais)?e.eventuais:[]).filter(x=>x&&String(x.nome||'').trim()&&REGRAS_EVENTUAL.some(r=>r[0]===x.regra))}
 function vemNoPlantao(ev,d,k,freq,e){
   const mes=x=>x.slice(0,7);if(ev.desde&&validaData(ev.desde)&&d<ev.desde)return false;
@@ -457,6 +457,8 @@ function vemNoPlantao(ev,d,k,freq,e){
   if(ev.regra==='primeiro')return mes(addDias(d,-freq))!==mes(d);
   if(ev.regra==='enesimo')return Math.floor((+d.slice(8,10)-1)/freq)+1===(+ev.n||1);
   if(ev.regra==='cadaN'){const n=Math.max(1,+ev.n||1),k0=ev.desde&&validaData(ev.desde)&&ev.desde>e.inicio?Math.ceil(diff(e.inicio,ev.desde)/freq):0;return k>=k0&&(k-k0)%n===0}
+  // a cada N semanas: o primeiro plantão de cada bloco de N semanas, contando da data "a partir de" (ou do início da escala)
+  if(ev.regra==='semanas'){const n=Math.max(1,+ev.n||1),ref=ev.desde&&validaData(ev.desde)?ev.desde:e.inicio,p=diff(ref,d),j=Math.floor(p/(7*n));return p>=0&&p-j*7*n<freq}
   return false;
 }
 /* encaixa o eventual na linha: os fixos ficam nas suas posições, ele na posição da vez, e os demais seguem a ordem deles */
@@ -1379,12 +1381,12 @@ function eventuaisHtml(){
   const f=S.form,ps=f.posicoes.slice(0,f.equipe.length).map(x=>x.trim()).filter(Boolean),freq=+f.frequencia||14;
   const datas=[];if(validaData(f.inicio))for(let i=0,d=f.inicio;i<80;i++,d=addDias(d,freq))datas.push(d);
   const linhas=(f.eventuais||[]).map((x,k)=>{
-    const nOpts=x.regra==='enesimo'?[1,2,3,4,5]:x.regra==='cadaN'?[2,3,4,5,6,8,10,12]:null;
+    const nOpts=x.regra==='enesimo'?[1,2,3,4,5]:x.regra==='cadaN'?[2,3,4,5,6,8,10,12]:x.regra==='semanas'?[1,2,3,4,5,6,8,10,12]:null;
     return `<div class="evt-row">
       <div class="evt-l1"><label class="sr" for="ev-n-${k}">Nome</label><input class="inp" id="ev-n-${k}" data-evn="${k}" placeholder="Nome do plantonista" value="${esc(x.nome||'')}" autocomplete="off">
       <button type="button" class="ib sm" data-act="ev-del" data-i="${k}" aria-label="Remover plantonista eventual" title="Remover">${icon('x')}</button></div>
       <div class="evt-l2"><label class="sr" for="ev-r-${k}">Quando vem</label><select class="sel" id="ev-r-${k}" data-evr="${k}">${REGRAS_EVENTUAL.map(([v,t])=>`<option value="${v}" ${x.regra===v?'selected':''}>${t}</option>`).join('')}</select>
-      ${nOpts?`<label class="sr" for="ev-q-${k}">${x.regra==='enesimo'?'Qual plantão do mês':'A cada quantos plantões'}</label><select class="sel evt-n" id="ev-q-${k}" data-evq="${k}">${nOpts.map(v=>`<option value="${v}" ${(+x.n||nOpts[0])===v?'selected':''}>${x.regra==='enesimo'?v+'º do mês':'a cada '+v}</option>`).join('')}</select>`:''}</div>
+      ${nOpts?`<label class="sr" for="ev-q-${k}">${x.regra==='enesimo'?'Qual plantão do mês':x.regra==='semanas'?'A cada quantas semanas':'A cada quantos plantões'}</label><select class="sel evt-n" id="ev-q-${k}" data-evq="${k}">${nOpts.map(v=>`<option value="${v}" ${(+x.n||nOpts[0])===v?'selected':''}>${x.regra==='enesimo'?v+'º do mês':x.regra==='semanas'?(v===1?'toda semana':'a cada '+v+' semanas'):'a cada '+v}</option>`).join('')}</select>`:''}</div>
       <div class="evt-l2"><span class="fixp-em">começa em</span><label class="sr" for="ev-p-${k}">Primeira posição</label><select class="sel" id="ev-p-${k}" data-evp="${k}">${ps.map(l=>`<option ${l===x.pos?'selected':''}>${esc(l)}</option>`).join('')}</select>
       <span class="fixp-em">a partir de</span><label class="sr" for="ev-d-${k}">A partir de</label><select class="sel" id="ev-d-${k}" data-evd="${k}"><option value="">início da escala</option>${datas.map(d=>`<option value="${d}" ${x.desde===d?'selected':''}>${br(d)}</option>`).join('')}</select></div>
     </div>`}).join('');
@@ -2150,7 +2152,7 @@ dlg.addEventListener('input',ev=>{
     else if(t.name==='tomFaixa'){S.form.tomFaixa=t.value;const ffo=$('#fe-fontes');if(ffo)ffo.innerHTML=fontesHtml()}
     else if(t.name==='visivel')S.form.visivel=t.value;
     else if(t.dataset.fpn!==undefined)S.form.fixosP[+t.dataset.fpn].nome=t.value;
-    else if(t.dataset.evr!==undefined){const x=S.form.eventuais[+t.dataset.evr];x.regra=t.value;x.n=t.value==='cadaN'?2:1;$('#fe-eventuais').innerHTML=eventuaisHtml()}
+    else if(t.dataset.evr!==undefined){const x=S.form.eventuais[+t.dataset.evr];x.regra=t.value;x.n=t.value==='cadaN'||t.value==='semanas'?2:1;$('#fe-eventuais').innerHTML=eventuaisHtml()}
     else if(t.dataset.evq!==undefined)S.form.eventuais[+t.dataset.evq].n=+t.value;
     else if(t.dataset.evp!==undefined)S.form.eventuais[+t.dataset.evp].pos=t.value;
     else if(t.dataset.evd!==undefined)S.form.eventuais[+t.dataset.evd].desde=t.value;
