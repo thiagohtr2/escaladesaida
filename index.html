@@ -128,6 +128,7 @@ body.publico .prox-ver{display:none}
 .tom-faixa{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0 4px}
 .tom-faixa>span{display:grid;gap:2px;font-size:13px}.tom-faixa>span span{font-size:12px;color:var(--ink-3)}
 .tom-faixa .seg{display:flex;gap:6px;flex-wrap:wrap}
+.prox-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.prox-row{display:grid;gap:3px;font-size:11.5px;font-weight:600;color:var(--ink-3)}.prox-row .inp::placeholder{color:#a3acbd;font-weight:400}.prox-row .inp{color:var(--ink);font-weight:600}
 .exp-data{margin:-2px 0 4px 34px}.exp-data .inp{max-width:220px}
 .fonte-ed{display:grid;gap:10px}.fonte-row{display:grid;gap:5px}.fonte-ops{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
 .fonte-op{flex:none;display:grid;justify-items:center;gap:3px;width:62px;padding:5px 4px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:9.5px;color:var(--ink-3);font-weight:600;line-height:1.2}
@@ -376,11 +377,16 @@ function rotulos(e,n){
   return montarRotulos(e,n-fx.length).out;
 }
 function ultimaNumerada(e,n){const fx=fixasDe(e);if(!fx.length)return rotulosBase(e,n)[n-1];const num=montarRotulos(e,Math.max(n-fx.length,0)).num;return num[num.length-1]}
+/* Nomes das posições. Depois das que existem, vêm os nomes escolhidos para as próximas (e.proximos);
+   sem nome escolhido, continua a numeração do prefixo. "P4 (CHD)" conta como P4, então a próxima é P5,
+   e nunca repete um nome que já existe. */
 function rotulosBase(e,n){
-  const nomes=(e.rotulos||[]).map(x=>String(x||'').trim()), pre=e.prefixo||'P', r=[];
-  const re=new RegExp('^'+pre.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)$');
-  let ult=0;nomes.forEach(x=>{const m=x.match(re);if(m)ult=Math.max(ult,+m[1])});
-  for(let i=0;i<n;i++) r.push(i<nomes.length&&nomes[i]?nomes[i]:pre+(ult+(i-nomes.length)+1));
+  const nomes=(e.rotulos||[]).map(x=>String(x||'').trim()),prox=(e.proximos||[]).map(x=>String(x||'').trim()),pre=e.prefixo||'P',r=[];
+  const re=new RegExp('^'+pre.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)(?!\\d)');
+  const usados=new Set([...nomes,...prox,...fixasDe(e).map(f=>f.rot)].filter(Boolean).map(x=>x.toLowerCase()));
+  let ult=0;[...nomes,...prox].forEach(x=>{const m=x.match(re);if(m)ult=Math.max(ult,+m[1])});
+  const auto=()=>{let x;do{x=pre+(++ult)}while(usados.has(x.toLowerCase()));usados.add(x.toLowerCase());return x};
+  for(let i=0;i<n;i++){const k=i-nomes.length;r.push(i<nomes.length&&nomes[i]?nomes[i]:k>=0&&k<prox.length&&prox[k]&&!r.some(y=>y.toLowerCase()===prox[k].toLowerCase())?prox[k]:auto())}
   return r;
 }
 const pc=i=>'p'+(i%6);
@@ -870,7 +876,7 @@ async function lerLinkPublico(){
   if(code[0]==='z'){if(typeof DecompressionStream!=='function')throw new Error('Este navegador é antigo demais para abrir o link. Atualize o navegador e tente de novo.');const st=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(st).arrayBuffer())}
   return descompactar(new TextDecoder().decode(bytes));
 }
-function escalaParaLink(e){const c=['id','nome','inicio','frequencia','rotulos','prefixo','equipe','sentido','entradaPadrao','cor','destaques','fixas','fixasFim','periodo','lideranca','eventos','fundo','bordaTabela','tomFaixa','visivel','eventuais','horaInicio','horaFim','corFonte'];const o={};c.forEach(k=>{if(e[k]!==undefined)o[k]=e[k]});return JSON.parse(JSON.stringify(o))}
+function escalaParaLink(e){const c=['id','nome','inicio','frequencia','rotulos','prefixo','equipe','sentido','entradaPadrao','cor','destaques','fixas','fixasFim','periodo','lideranca','eventos','fundo','bordaTabela','tomFaixa','visivel','eventuais','horaInicio','horaFim','corFonte','proximos'];const o={};c.forEach(k=>{if(e[k]!==undefined)o[k]=e[k]});return JSON.parse(JSON.stringify(o))}
 async function iniciarPublico(){
   S.publico=null;S.publicoErro=null;S.carregandoPublico=true;S.modo='publico';S.podeEditar=false;S.limpa=false;S.view='escalas';
   try{
@@ -1307,7 +1313,7 @@ function abrirFormEscala(e,dup){
   const novo=!e||dup;
   const base=e||{nome:'',inicio:proximaSemana(3),frequencia:14,rotulos:['Plus','Semi'],prefixo:'P',equipe:[],sentido:'desce',entradaPadrao:'ultima',cor:'anil',destaques:['faixa'],eventos:[]};
   S.form={id:novo?uid('esc-'):e.id,novo,linkId:dup?undefined:base.linkId,nome:dup?base.nome+' (semana alternada)':base.nome,lideranca:base.lideranca||'',visivel:visivelDe(base),horaInicio:base.horaInicio||'',horaFim:base.horaFim||'',fundo:base.fundo||'',tomFaixa:base.tomFaixa||'escura',corFonte:Object.assign({},base.corFonte||{}),bordaTabela:base.bordaTabela!==false,periodo:base.periodo||(novo?'tudo':'hoje'),inicio:dup?addDias(base.inicio,7):base.inicio,frequencia:+base.frequencia||14,
-    posicoes:rotulos(base,(base.equipe||[]).length),rotulosBase:rotulos(base,(base.equipe||[]).length),fixas:(()=>{const fx=fixasDe(base);return rotulos(base,(base.equipe||[]).length).map(l=>{const f=fx.find(x=>x.rot===l);return f?(f.ancora==='fim'?'fim':'depois:'+f.ancora):''})})(),prefixo:base.prefixo||'P',equipe:dup?[]:[...(base.equipe||[])],sentido:base.sentido||'desce',entradaPadrao:base.entradaPadrao||'ultima',
+    posicoes:rotulos(base,(base.equipe||[]).length),rotulosBase:rotulos(base,(base.equipe||[]).length),fixas:(()=>{const fx=fixasDe(base);return rotulos(base,(base.equipe||[]).length).map(l=>{const f=fx.find(x=>x.rot===l);return f?(f.ancora==='fim'?'fim':'depois:'+f.ancora):''})})(),prefixo:base.prefixo||'P',proximos:[...(base.proximos||[])],equipe:dup?[]:[...(base.equipe||[])],sentido:base.sentido||'desce',entradaPadrao:base.entradaPadrao||'ultima',
     cor:dup?(Object.keys(CORES).find(k=>k!==base.cor)||'azul'):(base.cor||'verde'),destaques:rotulos(base,Math.max((base.equipe||[]).length,1)).map(l=>destLab(base,l)),eventos:dup?[]:[...(base.eventos||[])],ordem:base.ordem||Date.now(),dupDe:dup?base.nome:null};
   S.form.eventuais=eventuaisDe(base).map(x=>Object.assign({},x));
   {const ps=S.form.posicoes;S.form.fixosP=(S.form.eventos||[]).filter(x=>x.tipo==='fixar'&&x.inicial).map(x=>({nome:x.nome,i:ps.indexOf(x.rot)}));}
@@ -1317,7 +1323,8 @@ function proximaSemana(w){let d=hojeStr();while(dow(d)!==w)d=addDias(d,1);return
 function formEsc(){
   const f=S.form,ps=f.posicoes.slice(0,f.equipe.length).map(x=>x.trim()),fixas=[];
   ps.forEach((l,i)=>{const v=f.fixas[i]||'';if(!v||!l)return;const anc=v==='fim'?'fim':v.slice(7);if(anc!=='fim'&&(!ps.includes(anc)||f.fixas[ps.indexOf(anc)]))return;fixas.push({rot:l,ancora:anc})});
-  return {rotulos:ps,prefixo:f.prefixo.trim()||'P',entradaPadrao:f.entradaPadrao,fixas};
+  const prox=(f.proximos||[]).map(x=>String(x||'').trim());while(prox.length&&!prox[prox.length-1])prox.pop();
+  return {rotulos:ps,prefixo:f.prefixo.trim()||'P',proximos:prox,entradaPadrao:f.entradaPadrao,fixas};
 }
 function teamHtml(){
   const f=S.form,r=rotulos(formEsc(),f.equipe.length);
@@ -1350,7 +1357,8 @@ function renderForm(){
     <fieldset class="fld"><legend>Plantonista eventual</legend><small>Para quem não vem em todo plantão (ex.: só no último sábado do mês). Não entra no rodízio: no dia em que vem abre uma posição a mais, e a cada vinda desce uma posição.</small><div id="fe-eventuais">${eventuaisHtml()}</div></fieldset>
     <fieldset class="fld"><legend>Posições fixas</legend><small>Uma posição fixa não muda de lugar quando a escala cresce ou diminui: fica sempre no final ou sempre logo depois de uma posição escolhida (ex.: CHD 1 sempre depois de P3).</small><div class="fix-ed" id="fe-fixas">${fixasHtml()}</div></fieldset>
     <fieldset class="fld"><legend>Destaque das posições</legend><small>Faixa pinta a coluna inteira da posição; borda contorna a coluna; faixa + borda faz os dois. Tudo usa a cor da escala.</small><div class="dest-ed" id="fe-dest">${destHtml()}</div></fieldset>
-    <div class="fld"><label for="fe-pre">Prefixo das posições que surgirem depois</label><input class="inp" id="fe-pre" data-f="prefixo" value="${esc(f.prefixo)}" maxlength="8" style="max-width:160px"><small>Quando a equipe crescer, a nova posição continua a numeração: com P, depois de P3 vem P4. Você pode renomear aqui a qualquer momento.</small></div>
+    <div class="fld"><label for="fe-pre">Prefixo das posições que surgirem depois</label><input class="inp" id="fe-pre" data-f="prefixo" value="${esc(f.prefixo)}" maxlength="8" style="max-width:160px"><small>Quando a equipe crescer, a nova posição continua a numeração: com P, depois de P3 vem P4. Um nome como "P4 (CHD)" conta como P4, então a próxima vira P5.</small></div>
+    <fieldset class="fld"><legend>Nomes das próximas posições</legend><small>Para dar um nome próprio a cada posição que surgir quando entrar alguém (plantonista extra, "P5 (Neo)", "Apoio"…). Deixe em branco para usar o nome automático.</small><div class="prox-lista" id="fe-prox">${proxHtml()}</div></fieldset>
     <fieldset class="fld"><legend>Rodízio</legend><div class="radios">
       <label class="radio"><input type="radio" name="sentido" value="desce" ${f.sentido!=='sobe'?'checked':''}><span><b>Todos descem uma posição</b><span>A última posição volta para a primeira. É o padrão da tabela original.</span></span></label>
       <label class="radio"><input type="radio" name="sentido" value="sobe" ${f.sentido==='sobe'?'checked':''}><span><b>Todos sobem uma posição</b><span>A primeira posição vai para a última.</span></span></label></div></fieldset>
@@ -1410,7 +1418,13 @@ function fontesHtml(){
   return r.map((lab,i)=>{const fx=['faixa','ambos'].includes(f.destaques[i]),bg=fx?fxA:[255,255,255],atual=(f.corFonte||{})[lab]||'auto';
     return `<div class="fonte-row"><span class="dest-lab">${esc(lab)}</span><div class="fonte-ops" role="radiogroup" aria-label="Cor da letra de ${esc(lab)}">${FONTES.map(([k,nm])=>{const c=rgbFonte(k,ac)||(fx?((f.tomFaixa||'escura')==='escura'?[255,255,255]:rgbFonte('escala',ac)):[24,30,44]);return `<button type="button" class="fonte-op" data-act="fe-fonte" data-l="${esc(lab)}" data-v="${k}" role="radio" aria-checked="${atual===k}" title="${nm}" style="--fb:rgb(${bg.join(',')});--tx:rgb(${c.join(',')})"><b class="${!fx&&lumin(c)>.6?'claro':''}">Aa</b><span>${nm}</span></button>`}).join('')}</div></div>`}).join('');
 }
-function refreshForm(){const ffo=$('#fe-fontes');if(ffo)ffo.innerHTML=fontesHtml();const fp=$('#fe-fixosp');if(fp)fp.innerHTML=fixosPHtml();const fev=$('#fe-eventuais');if(fev&&!fev.contains(document.activeElement))fev.innerHTML=eventuaisHtml();const fd=$('#fe-dest');if(fd)fd.innerHTML=destHtml();const ff=$('#fe-fixas');if(ff)ff.innerHTML=fixasHtml();const t=$('#fe-team');if(t)t.innerHTML=teamHtml();const s=$('#fe-entrada');if(s)s.innerHTML=entradaOpts();const d=$('#fe-dow');if(d)d.textContent=dowTxt()}
+function proxAuto(fe,n,k){const p=(fe.proximos||[]).slice();while(p.length<=k)p.push('');p[k]='';const g=Object.assign({},fe,{proximos:p}),nf=(fe.fixas||[]).length,m=Math.max(n-nf,0);return nf?montarRotulos(g,m+k+1).num[m+k]:rotulosBase(g,n+k+1)[n+k]}
+function proxHtml(){
+  const f=S.form,fe=formEsc(),n=fe.rotulos.length,p=f.proximos||[];let ult=-1;p.forEach((x,i)=>{if(String(x||'').trim())ult=i});
+  const qtd=Math.min(Math.max(ult+2,3),12);
+  return Array.from({length:qtd},(_,k)=>`<label class="prox-row"><span>${k+1}ª nova</span><input class="inp" data-prox="${k}" value="${esc(p[k]||'')}" placeholder="${esc(proxAuto(fe,n,k))}" maxlength="16" aria-label="Nome da ${k+1}ª posição nova"></label>`).join('');
+}
+function refreshForm(){const fpx=$('#fe-prox');if(fpx&&!fpx.contains(document.activeElement))fpx.innerHTML=proxHtml();const ffo=$('#fe-fontes');if(ffo)ffo.innerHTML=fontesHtml();const fp=$('#fe-fixosp');if(fp)fp.innerHTML=fixosPHtml();const fev=$('#fe-eventuais');if(fev&&!fev.contains(document.activeElement))fev.innerHTML=eventuaisHtml();const fd=$('#fe-dest');if(fd)fd.innerHTML=destHtml();const ff=$('#fe-fixas');if(ff)ff.innerHTML=fixasHtml();const t=$('#fe-team');if(t)t.innerHTML=teamHtml();const s=$('#fe-entrada');if(s)s.innerHTML=entradaOpts();const d=$('#fe-dow');if(d)d.textContent=dowTxt()}
 function addTeam(){
   const i=$('#fe-novo'),v=(i.value||'').trim().replace(/\s+/g,' ');if(!v)return;
   if(S.form.equipe.some(n=>n.toLowerCase()===v.toLowerCase())){$('#fe-err').textContent=v+' já está na equipe.';return}
@@ -1427,6 +1441,7 @@ function salvarForm(){
   if(!validaData(f.inicio)){er.textContent='Informe a data do primeiro plantão.';$('#fe-inicio').focus();return}
   if(!eq.length){er.textContent='Adicione pelo menos um plantonista.';$('#fe-novo').focus();return}
   if(new Set(eq.map(s=>s.toLowerCase())).size!==eq.length){er.textContent='Há nomes repetidos na equipe.';return}
+  {const fe0=formEsc(),todos=[...fe0.rotulos,...fe0.proximos].map(x=>x.toLowerCase()).filter(Boolean);if(new Set(todos).size!==todos.length){er.textContent='Há nomes de posição repetidos (entre as posições e as próximas posições).';return}}
   const lid=(f.lideranca||'').trim().toLowerCase();if(lid&&eq.some(n=>n.toLowerCase()===lid)){er.textContent='A liderança não entra no rodízio: tire '+f.lideranca.trim()+' da lista de posições ou deixe a liderança vazia.';$('#fe-lid').focus();return}
   const fe=formEsc();const rs=rotulos(fe,eq.length);
   if(new Set(rs.map(x=>x.toLowerCase())).size!==rs.length){er.textContent='Duas posições estão com o mesmo nome.';return}
@@ -1451,7 +1466,7 @@ function salvarForm(){
   if(!['ultima','primeira'].includes(f.entradaPadrao)&&!novos.includes(f.entradaPadrao))f.entradaPadrao=mapa(f.entradaPadrao);
   if(!['ultima','primeira'].includes(f.entradaPadrao)&&!novos.includes(f.entradaPadrao))f.entradaPadrao='ultima';
   f.eventos=f.eventos.map(ev=>ev.tipo==='entrada'&&ev.posicao&&!['ultima','primeira'].includes(ev.posicao)?Object.assign({},ev,{posicao:mapa(ev.posicao)}):ev);
-  const e={id:f.id,linkId:f.linkId,nome:f.nome.trim(),lideranca:(f.lideranca||'').trim().replace(/\s+/g,' '),visivel:f.visivel||'inicio',horaInicio:horaOk(f.horaInicio)?f.horaInicio:'',horaFim:horaOk(f.horaFim)?f.horaFim:'',eventuais:f.eventuaisOk||[],fundo:f.fundo||'',tomFaixa:f.tomFaixa||'escura',corFonte:Object.fromEntries(Object.entries(f.corFonte||{}).filter(([,k])=>k&&k!=='auto')),bordaTabela:f.bordaTabela!==false,periodo:f.periodo||'hoje',inicio:f.inicio,frequencia:f.frequencia,rotulos:fe.rotulos,prefixo:fe.prefixo,equipe:eq,sentido:f.sentido,entradaPadrao:f.entradaPadrao,cor:f.cor,fixas:fe.fixas,destaques:rs.reduce((m,l,i)=>{if(f.destaques[i])m[l]=f.destaques[i];return m},{}),eventos:f.eventos,ordem:f.ordem};
+  const e={id:f.id,linkId:f.linkId,nome:f.nome.trim(),lideranca:(f.lideranca||'').trim().replace(/\s+/g,' '),visivel:f.visivel||'inicio',horaInicio:horaOk(f.horaInicio)?f.horaInicio:'',horaFim:horaOk(f.horaFim)?f.horaFim:'',eventuais:f.eventuaisOk||[],fundo:f.fundo||'',tomFaixa:f.tomFaixa||'escura',corFonte:Object.fromEntries(Object.entries(f.corFonte||{}).filter(([,k])=>k&&k!=='auto')),bordaTabela:f.bordaTabela!==false,periodo:f.periodo||'hoje',inicio:f.inicio,frequencia:f.frequencia,rotulos:fe.rotulos,prefixo:fe.prefixo,proximos:fe.proximos,equipe:eq,sentido:f.sentido,entradaPadrao:f.entradaPadrao,cor:f.cor,fixas:fe.fixas,destaques:rs.reduce((m,l,i)=>{if(f.destaques[i])m[l]=f.destaques[i];return m},{}),eventos:f.eventos,ordem:f.ordem};
   const novo=f.novo;fechar();S.escalaSel=e.id;salvarEscala(e);toast(novo?'Escala criada.':'Escala atualizada.');irPara('escalas');
 }
 
@@ -2123,6 +2138,7 @@ dlg.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.name==='ordem-esc'){salvarConfig(Object.assign({},S.config,{ordemEscalas:t.value}));return}
   if(S.form){
+    if(t.dataset.prox!==undefined){const k=+t.dataset.prox,p=S.form.proximos=S.form.proximos||[];while(p.length<=k)p.push('');p[k]=t.value;{const box=$('#fe-prox'),qt=box?box.querySelectorAll('[data-prox]').length:0;if(box&&t.value.trim()&&k===qt-1&&qt<12){const fe=formEsc();box.insertAdjacentHTML('beforeend',`<label class="prox-row"><span>${qt+1}ª nova</span><input class="inp" data-prox="${qt}" value="" placeholder="${esc(proxAuto(fe,fe.rotulos.length,qt))}" maxlength="16" aria-label="Nome da ${qt+1}ª posição nova"></label>`)}}const ff=$('#fe-fixas');if(ff)ff.innerHTML=fixasHtml();const s=$('#fe-entrada');if(s)s.innerHTML=entradaOpts();return}
     if(t.dataset.f){S.form[t.dataset.f]=t.dataset.f==='frequencia'?+t.value:t.value;if(['prefixo','inicio'].includes(t.dataset.f))refreshForm()}
     else if(t.dataset.fix!==undefined){S.form.fixas[+t.dataset.fix]=t.value;const id=t.id;$('#fe-fixas').innerHTML=fixasHtml();const sl=$('#fe-entrada');if(sl)sl.innerHTML=entradaOpts();document.getElementById(id)?.focus()}
     else if(t.dataset.posn!==undefined){const i=+t.dataset.posn,old=S.form.posicoes[i];S.form.posicoes[i]=t.value;if(old)S.form.fixas=S.form.fixas.map(v=>v==='depois:'+old.trim()?'depois:'+t.value.trim():v);const ff=$('#fe-fixas');if(ff&&document.activeElement===t)ff.innerHTML=fixasHtml();if(old&&S.form.entradaPadrao===old)S.form.entradaPadrao=t.value.trim()||'ultima';const sl=$('#fe-entrada');if(sl)sl.innerHTML=entradaOpts()}
